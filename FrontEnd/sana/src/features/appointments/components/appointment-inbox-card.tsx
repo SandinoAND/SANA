@@ -3,6 +3,7 @@ import { CalendarDays, Clock, MapPin, User, Video } from "lucide-react";
 import AppointmentStateBadge from "./appointment-state-badge";
 import {
   APPOINTMENT_MODE_LABELS,
+  isAwaitingSchedule,
   formatDate,
   formatDateTime,
 } from "../lib/appointment-format";
@@ -39,7 +40,10 @@ export default function AppointmentInboxCard({
         <span className="text-xs font-semibold text-text-subtle">
           {heading} #{appointment.appId}
         </span>
-        <AppointmentStateBadge state={appointment.appState} />
+        <AppointmentStateBadge
+          state={appointment.appState}
+          awaitingSchedule={isAwaitingSchedule(appointment)}
+        />
       </div>
 
       <p className="mt-3 truncate font-display text-lg font-bold text-text">

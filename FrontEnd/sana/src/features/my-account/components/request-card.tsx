@@ -3,6 +3,7 @@ import Button from "@/components/ui/button";
 import AppointmentStateBadge from "@/features/appointments/components/appointment-state-badge";
 import {
   APPOINTMENT_MODE_LABELS,
+  isAwaitingSchedule,
   formatDate,
   formatDateTime,
 } from "@/features/appointments/lib/appointment-format";
@@ -66,7 +67,10 @@ export default function RequestCard({ request, onCancel }: Props) {
               {isAssessment ? "Valoración" : "Sesión de paquete"}
             </span>
           </div>
-          <AppointmentStateBadge state={request.appState} />
+          <AppointmentStateBadge
+            state={request.appState}
+            awaitingSchedule={isAwaitingSchedule(request)}
+          />
         </div>
 
         <p className="mt-4 font-display text-xl font-bold text-text">
@@ -80,11 +84,11 @@ export default function RequestCard({ request, onCancel }: Props) {
             <Clock size={16} aria-hidden />
             {formatDateTime(request.appDate)}
           </p>
-        ) : (
+        ) : canCancel ? (
           <p className="mt-2 text-sm text-text-muted">
-            Aún no tiene fecha. Te contactaremos para confirmarla.
+            Asistencia administrativa te contactará para coordinar la fecha y la hora.
           </p>
-        )}
+        ) : null}
 
         <ul className="mt-4 space-y-2 text-xs text-text-muted">
           <li className="flex items-center gap-2">

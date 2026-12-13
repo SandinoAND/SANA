@@ -5,6 +5,7 @@ import InlineMessage from "@/components/feedback/inline-message";
 import LoadingStatus from "@/components/feedback/loading-status";
 import ListPagination from "@/components/ui/list-pagination";
 import { ApiError } from "@/types/api-types";
+import { isAwaitingSchedule } from "../lib/appointment-format";
 import AppointmentInboxCard from "../components/appointment-inbox-card";
 import { listAppointments } from "../services/appointments-service";
 import type {
@@ -15,7 +16,7 @@ import type {
 /**
  * Defines the filter type.
  */
-type Filter = AppointmentState | "todas";
+type Filter = AppointmentState | "todas" | "sin-horario";
 
 const ITEMS_PER_PAGE = 6;
 
@@ -24,6 +25,7 @@ const ITEMS_PER_PAGE = 6;
  */
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "pendiente", label: "Pendientes" },
+  { value: "sin-horario", label: "Pendientes de horario" },
   { value: "asignada", label: "Asignadas" },
   { value: "confirmada", label: "Confirmadas" },
   { value: "descartada", label: "Descartadas" },
@@ -44,8 +46,13 @@ export default function AppointmentsInboxPage() {
   useEffect(() => {
     const controller = new AbortController();
 
-    listAppointments(filter === "todas" ? undefined : filter, controller.signal)
-      .then((result) => setAppointments(result))
+    const state = filter === "sin-horario" ? "pendiente" : filter;
+    listAppointments(state === "todas" ? undefined : state, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setAppointments(filter === "sin-horario" ? result.filter(isAwaitingSchedule) : result);
+        }
+      })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         setLoadError(

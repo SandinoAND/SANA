@@ -51,6 +51,9 @@ import {
   hasNoShowGracePeriodElapsed,
 } from './appointments.constants.js';
 
+const PENDING_RECEIPT = 'Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.';
+const PORTAL_URL = process.env.SANA_PORTAL_URL || 'https://fundaciondejandohuellasfelices.vercel.app';
+
 const REQUESTER_CONFLICTS = {
   document: {
     field: 'requesterIdentityDocument',
@@ -185,7 +188,7 @@ export class AppointmentsService {
         throw new ConflictException({
           error: 'DEPENDENT_BELONGS_TO_ANOTHER_REQUESTER',
           message:
-            'Este documento de dependiente ya se encuentra registrado bajo otro acudiente. Si requiere actualizar la representación legal, comuníquese con secretaría.',
+            'Este documento de dependiente ya se encuentra registrado bajo otro acudiente. Si requiere actualizar la representación legal, comuníquese con Asistencia administrativa.',
         });
       }
       throw error;
@@ -202,6 +205,7 @@ export class AppointmentsService {
         await this.sendConfirmationNotification(appointment);
       }
     } else {
+      if (!hasPublicAvailability) await this.notifySchedulingTeam(appId);
       await this.notifyRequesterOfNewRequest({
         appId,
         requesterName: dto.requesterName,
@@ -216,7 +220,7 @@ export class AppointmentsService {
       appId,
       message: dto.appDate
         ? 'Tu primera cita quedó asignada y confirmada con éxito.'
-        : 'Solicitud de cita registrada con éxito. Un secretario revisará la solicitud y te contactará para confirmar la fecha.',
+        : PENDING_RECEIPT,
     };
   }
 
@@ -354,6 +358,7 @@ export class AppointmentsService {
         await this.sendConfirmationNotification(appointment);
       }
     } else {
+      if (!hasPublicAvailability) await this.notifySchedulingTeam(created.appId);
       await this.notifyRequesterOfNewRequest({
         appId: created.appId,
         requesterName: created.requesterName,
@@ -367,7 +372,7 @@ export class AppointmentsService {
       appId: created.appId,
       message: dto.appDate
         ? 'Tu primera cita quedó asignada y confirmada con éxito.'
-        : 'Solicitud de cita registrada con éxito. Un secretario revisará la solicitud y te contactará para confirmar la fecha.',
+        : PENDING_RECEIPT,
     };
   }
 
@@ -407,7 +412,7 @@ export class AppointmentsService {
     if (!authenticatedUser?.roles.includes(UserRole.Secretary)) {
       throw new ForbiddenException({
         error: 'CHANNEL_NOT_ALLOWED',
-        message: 'Solo el rol secretario puede registrar una aceptación por un canal distinto a la web',
+        message: 'Solo Asistencia administrativa puede registrar una aceptación por un canal distinto a la web',
       });
     }
   }
@@ -522,7 +527,7 @@ export class AppointmentsService {
     if (appointment.requesterId === secretaryUserId) {
       throw new BadRequestException({
         error: 'SECRETARY_CANNOT_MANAGE_OWN_APPOINTMENT',
-        message: 'Un secretario no puede gestionar su propia cita. Solicite que otro secretario gestione esta solicitud.',
+        message: 'No puedes gestionar tu propia cita. Pide a otra persona de Asistencia administrativa que la gestione.',
       });
     }
 
@@ -663,7 +668,7 @@ export class AppointmentsService {
       if (appointment.requesterId === secretaryUserId) {
         throw new BadRequestException({
           error: 'SECRETARY_CANNOT_MANAGE_OWN_APPOINTMENT',
-          message: 'Un secretario no puede gestionar su propia cita. Solicite que otro secretario gestione esta solicitud.',
+          message: 'No puedes gestionar tu propia cita. Pide a otra persona de Asistencia administrativa que la gestione.',
         });
       }
 
@@ -805,7 +810,7 @@ export class AppointmentsService {
       if(appointment.requesterId === secretaryUserId) {
       throw new BadRequestException({
         error: 'SECRETARY_CANNOT_MANAGE_OWN_APPOINTMENT',
-        message: 'Un secretario no puede gestionar su propia cita. Solicite que otro secretario gestione esta solicitud.',
+        message: 'No puedes gestionar tu propia cita. Pide a otra persona de Asistencia administrativa que la gestione.',
       });
     }
 
@@ -841,14 +846,14 @@ export class AppointmentsService {
     if (appointment.requesterId === secretaryUserId) {
       throw new BadRequestException({
         error: 'SECRETARY_CANNOT_MANAGE_OWN_APPOINTMENT',
-        message: 'Un secretario no puede gestionar su propia cita. Solicite que otro secretario gestione esta solicitud.',
+        message: 'No puedes gestionar tu propia cita. Pide a otra persona de Asistencia administrativa que la gestione.',
       });
     }
 
     if (!['cancelada', 'no_asistio'].includes(dto.state)) {
       throw new BadRequestException({
         error: 'INVALID_APPOINTMENT_STATUS_TRANSITION',
-        message: 'El secretario solo puede cancelar citas o registrar una inasistencia',
+        message: 'Asistencia administrativa solo puede cancelar citas o registrar una inasistencia',
       });
     }
 
@@ -1316,6 +1321,33 @@ export class AppointmentsService {
     return this.repo.findPendingReferrals(state);
   }
 
+  /** Alert staff after commit, independently of the requester's email. */
+  async notifySchedulingTeam(appId: number): Promise<void> {
+    if (!this.emailService) return;
+    try {
+      const recipients = await this.repo.findSchedulingRecipients(appId);
+      if (!recipients.length) {
+        this.logger.warn(`No active scheduling recipients for request ${appId}`);
+        return;
+      }
+      const url = new URL(`/solicitudes/${appId}`, PORTAL_URL).href;
+      for (const to of recipients) {
+        if (this.isPlaceholderEmail(to)) continue;
+        try {
+          await this.emailService.enqueueEmail({
+            to,
+            subject: `SANA · Solicitud #${appId} pendiente de horario`,
+            text: `No había horarios disponibles al recibir la solicitud #${appId}. Ingresa a SANA para coordinar la fecha y asignar un profesional.\n\n${url}`,
+          });
+        } catch (error) {
+          this.logger.warn(`Scheduling alert failed (appId-${appId}, code-${this.notificationErrorCode(error)})`);
+        }
+      }
+    } catch (error) {
+      this.logger.warn(`Scheduling recipients unavailable (appId-${appId}, code-${this.notificationErrorCode(error)})`);
+    }
+  }
+
   private async notifyRequesterOfNewRequest(params: {
     appId: number;
     requesterName: string;
@@ -1338,7 +1370,7 @@ export class AppointmentsService {
         requesterName: params.requesterName,
         patientName: params.patientName ?? params.requesterName,
         appType: params.appType,
-        portalUrl: 'https://fundacionhuellitas.vercel.app/iniciar-sesion',
+        portalUrl: new URL('/iniciar-sesion', PORTAL_URL).href,
       });
       await this.emailService.enqueueEmail({
         to: params.requesterEmail.trim().toLowerCase(),
@@ -1380,7 +1412,7 @@ export class AppointmentsService {
       appDate: date,
       appType: appointment.appType,
       psychologistName: appointment.psychologistName,
-      portalUrl: 'https://fundacionhuellitas.vercel.app/iniciar-sesion',
+      portalUrl: new URL('/iniciar-sesion', PORTAL_URL).href,
     });
 
     if (appointment.requesterEmail && !this.isPlaceholderEmail(appointment.requesterEmail)) {
@@ -1403,7 +1435,7 @@ export class AppointmentsService {
           patientName: appointment.patientName,
           appDate: date,
           appType: appointment.appType,
-          agendaUrl: 'https://fundacionhuellitas.vercel.app/iniciar-sesion',
+          agendaUrl: new URL('/iniciar-sesion', PORTAL_URL).href,
         });
         await this.emailService?.enqueueEmail({
           to: psychologistEmail,
@@ -1469,7 +1501,7 @@ export class AppointmentsService {
         patientName: appointment.patientName,
         appDate: date,
         recipientType: 'patient',
-        actionUrl: 'https://fundacionhuellitas.vercel.app/iniciar-sesion',
+        actionUrl: new URL('/iniciar-sesion', PORTAL_URL).href,
       });
       await this.emailService?.enqueueEmail({
         to: appointment.requesterEmail,
@@ -1488,7 +1520,7 @@ export class AppointmentsService {
           patientName: appointment.patientName,
           appDate: date,
           recipientType: 'psychologist',
-          actionUrl: 'https://fundacionhuellitas.vercel.app/iniciar-sesion',
+          actionUrl: new URL('/iniciar-sesion', PORTAL_URL).href,
         });
         await this.emailService?.enqueueEmail({
           to: psychologistEmail,

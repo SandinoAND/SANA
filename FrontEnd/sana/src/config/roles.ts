@@ -30,7 +30,7 @@ export const ROLE_CATALOG: RoleDefinition[] = [
   {
     id: 1,
     name: "secretario",
-    label: "Asistente administrativa",
+    label: "Asistencia administrativa",
     description: "Agenda citas y atiende a las familias que llegan.",
     requiresProfessionalData: false,
   },

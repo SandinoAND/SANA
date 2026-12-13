@@ -144,3 +144,11 @@ export function formatGender(code: string | null): string {
 export function isPlaceholderEmail(email: string | null): boolean {
   return email !== null && /^doc_\d+@sana\.org$/i.test(email);
 }
+
+/** Pending requests with no date need scheduling, including package sessions. */
+export function isAwaitingSchedule(appointment: {
+  appState: AppointmentState;
+  appDate: string | null;
+}): boolean {
+  return appointment.appState === "pendiente" && appointment.appDate === null;
+}

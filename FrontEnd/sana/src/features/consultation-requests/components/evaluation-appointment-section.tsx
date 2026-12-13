@@ -80,37 +80,38 @@ export default function EvaluationAppointmentSection({
           <h3 className="mt-0.5 text-sm font-semibold text-text">
             Cita de evaluación
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-text-muted">
-            Selecciona el horario que mejor se adapte a tu disponibilidad. Las
-            citas de evaluación tienen una duración de{" "}
-            <strong>40 minutos</strong>. El profesional se asigna según el
-            horario que elijas.
-          </p>
-          {canRequestWithoutSlot && (
-            <p className="mt-2 text-xs font-medium text-primary-dark">
-              No hay horarios disponibles en este momento. Puedes enviar la
-              solicitud pendiente y secretaría coordinará contigo.
+          {canRequestWithoutSlot ? (
+            <p role="status" className="mt-2 text-sm font-medium text-primary-dark">
+              No hay horarios disponibles en los próximos 30 días. Puedes enviar
+              la solicitud sin elegir una fecha. Asistencia administrativa te
+              contactará para coordinar el horario.
+            </p>
+          ) : (
+            <p className="mt-1 text-xs leading-relaxed text-text-muted">
+              Elige un horario para tu valoración de <strong>40 minutos</strong>.
+              El profesional se asigna según el horario que elijas.
             </p>
           )}
         </div>
       </div>
 
-      {/* Calendar and available slot buttons. */}
-      <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-        <ConsultantSlotPicker
-          availableDays={availableDays}
-          slotsForDay={slotsForDay}
-          isLoading={isLoading}
-          error={loadError}
-          onReload={reload}
-          selectedSlot={selectedSlot}
-          onSelect={onSelect}
-          disabled={disabled}
-        />
-      </div>
+      {!canRequestWithoutSlot && (
+        <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <ConsultantSlotPicker
+            availableDays={availableDays}
+            slotsForDay={slotsForDay}
+            isLoading={isLoading}
+            error={loadError}
+            onReload={reload}
+            selectedSlot={selectedSlot}
+            onSelect={onSelect}
+            disabled={disabled}
+          />
+        </div>
+      )}
 
       {/* Summary of the selected slot. */}
-      {selectedSlot && (
+      {!canRequestWithoutSlot && selectedSlot && (
         <div className="flex items-start gap-2 rounded-xl border border-primary/30 bg-primary-soft/30 px-4 py-3">
           <CheckCircle2
             size={16}
@@ -131,7 +132,7 @@ export default function EvaluationAppointmentSection({
       )}
 
       {/* Required slot validation error. */}
-      {error && !selectedSlot && (
+      {!canRequestWithoutSlot && error && !selectedSlot && (
         <span role="alert" className="block text-xs text-danger">
           {error}
         </span>

@@ -25,6 +25,7 @@ function setup() {
     createRequest: vi.fn().mockResolvedValue(42),
     findById: vi.fn(),
     findPsychologists: vi.fn(),
+    findSchedulingRecipients: vi.fn().mockResolvedValue([]),
     findPsychologistEmail: vi.fn().mockResolvedValue(null),
     findReferralCandidatePsychologists: vi.fn().mockResolvedValue([]),
     createReferral: vi.fn(),
@@ -136,6 +137,46 @@ describe('AppointmentsService.requestAppointment', () => {
     expect(emailService.enqueueEmail.mock.calls[0][0].text).not.toContain('Motivo reservado');
   });
 
+  it('sends individual staff alerts with only a reference and scheduling link', async () => {
+    const { service, repository, emailService } = setup();
+    repository.findSchedulingRecipients.mockResolvedValue(['a@example.org', 'b@example.org']);
+    await service.requestAppointment(baseRequest({ appReason: 'Motivo reservado' }) as never);
+    expect(repository.findSchedulingRecipients).toHaveBeenCalledWith(42);
+    expect(emailService.enqueueEmail).toHaveBeenCalledTimes(3);
+    for (const to of ['a@example.org', 'b@example.org']) {
+      const alert = emailService.enqueueEmail.mock.calls.find(([email]) => email.to === to)?.[0];
+      expect(alert.subject).toContain('#42 pendiente de horario');
+      expect(alert.text).toContain('/solicitudes/42');
+      expect(JSON.stringify(alert)).not.toMatch(/Motivo reservado|Ana Solicitante|ana@example|10212265698/);
+    }
+  });
+
+  it('keeps the receipt and other alerts if one staff email fails', async () => {
+    const { service, repository, emailService } = setup();
+    repository.findSchedulingRecipients.mockResolvedValue(['a@example.org', 'b@example.org']);
+    emailService.enqueueEmail.mockRejectedValueOnce(new Error('outbox unavailable'));
+    await expect(service.requestAppointment(baseRequest() as never)).resolves.toMatchObject({ appId: 42 });
+    expect(repository.createRequest).toHaveBeenCalledOnce();
+    for (const to of ['b@example.org', 'ana@example.com']) {
+      expect(emailService.enqueueEmail).toHaveBeenCalledWith(expect.objectContaining({ to }));
+    }
+  });
+
+  it('does not report a lack of slots for a follow-up when slots exist', async () => {
+    const { service, repository, scheduleService } = setup();
+    scheduleService.findPublicAvailability.mockResolvedValue([{ date: '2099-01-05' }]);
+    await service.requestAppointment(baseRequest() as never);
+    expect(repository.findSchedulingRecipients).not.toHaveBeenCalled();
+  });
+
+  it('does not notify staff when availability lookup fails', async () => {
+    const { service, repository, scheduleService } = setup();
+    scheduleService.findPublicAvailability.mockRejectedValue(new Error('unavailable'));
+    await expect(service.requestAppointment(baseRequest() as never)).rejects.toThrow('unavailable');
+    expect(repository.createRequest).not.toHaveBeenCalled();
+    expect(repository.findSchedulingRecipients).not.toHaveBeenCalled();
+  });
+
   it('ignores the legacy ideal-date field instead of persisting it', async () => {
     const { service, repository } = setup();
 
@@ -150,6 +191,7 @@ describe('AppointmentsService.requestAppointment', () => {
   it('confirms a first appointment immediately when a public slot is selected', async () => {
     const { service, repository, emailService } = setup();
     const futureDate = new Date(Date.now() + 86_400_000).toISOString();
+    repository.findSchedulingRecipients.mockResolvedValue(['a@example.org']);
     repository.findById.mockResolvedValue({
       appId: 42,
       appDate: futureDate,
@@ -169,6 +211,7 @@ describe('AppointmentsService.requestAppointment', () => {
       message: 'Tu primera cita quedó asignada y confirmada con éxito.',
     });
 
+    expect(repository.findSchedulingRecipients).not.toHaveBeenCalled();
     expect(repository.createRequest).toHaveBeenCalledWith(expect.objectContaining({
       slot: { appDate: new Date(futureDate), duration: 40 },
     }));
@@ -1382,6 +1425,7 @@ describe('AppointmentsService dependent management and authenticated dependent r
 
   it('creates a pending dependent valuation without slot and emails the guardian', async () => {
     const { service, repository, emailService } = setup();
+    repository.findSchedulingRecipients.mockResolvedValue(['staff@example.org']);
     repository.createRequestForExistingDependent.mockResolvedValue({
       appId: 88,
       requesterName: 'María López',
@@ -1403,7 +1447,7 @@ describe('AppointmentsService dependent management and authenticated dependent r
     expect(res).toEqual({
       appId: 88,
       message:
-        'Solicitud de cita registrada con éxito. Un secretario revisará la solicitud y te contactará para confirmar la fecha.',
+        'Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.',
     });
     expect(repository.createRequestForExistingDependent).toHaveBeenCalledWith({
       requesterId: 13,
@@ -1420,7 +1464,13 @@ describe('AppointmentsService dependent management and authenticated dependent r
         subject: 'Recibimos tu solicitud de cita #88',
       }),
     );
-    expect(emailService.enqueueEmail.mock.calls[0][0].text).toContain('Samuel López');
+    expect(emailService.enqueueEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'maria@example.com', text: expect.stringContaining('Samuel López'),
+    }));
+    expect(emailService.enqueueEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'staff@example.org', text: expect.stringContaining('/solicitudes/88'),
+    }));
+    expect(emailService.enqueueEmail.mock.calls[0][0].text).not.toContain('Samuel López');
   });
 
   it('auto-confirms a first dependent valuation with slot and sends confirmation notification', async () => {

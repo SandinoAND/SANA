@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { FIELD_AAD } from '../crypto/crypto.constants.js';
+import { AppointmentsService } from '../appointments/appointments.service.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { ScheduleService } from '../schedule/schedule.service.js';
 import { toBogotaSlotRange } from '../schedule/schedule.repository.js';
@@ -59,6 +60,7 @@ export class CarePackagesService {
     private readonly db: DataSource,
     private readonly schedule: ScheduleService,
     @Optional() private readonly crypto?: CryptoService,
+    @Optional() private readonly appointments?: AppointmentsService,
   ) {}
 
   private decryptCarePackageRow<T extends Record<string, any>>(row: T): T {
@@ -810,7 +812,7 @@ export class CarePackagesService {
       throw new BadRequestException('La fecha debe ser futura');
     }
 
-    return this.db.transaction(async (m) => {
+    const created = await this.db.transaction(async (m) => {
       const p = await this.lockCarePackageWithAssessment(m, id, actor.requesterId);
 
       if (p.cp_state !== 'activo') {
@@ -947,6 +949,11 @@ export class CarePackagesService {
 
       return app;
     });
+
+    if (created.appState === 'pendiente') {
+      await this.appointments?.notifySchedulingTeam(created.appId);
+    }
+    return created;
   }
 
   /**
@@ -1053,7 +1060,7 @@ export class CarePackagesService {
       });
     }
 
-    return this.db.transaction(async (m) => {
+    const created = await this.db.transaction(async (m) => {
       const p = await this.lockCarePackageWithAssessment(m, packageId, requesterId);
 
       this.assertPackageIsFinalized(p.cp_state);
@@ -1178,6 +1185,11 @@ export class CarePackagesService {
 
       return app;
     });
+
+    if (created.appState === 'pendiente') {
+      await this.appointments?.notifySchedulingTeam(created.appId);
+    }
+    return created;
   }
 
   private async assertEligibleForFollowUpValuation(

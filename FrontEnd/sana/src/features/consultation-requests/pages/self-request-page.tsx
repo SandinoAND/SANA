@@ -359,8 +359,8 @@ export default function SelfRequestPage() {
 
               <p className="mt-4 rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
                 Si eliges un horario, tu cita queda confirmada al enviar la
-                solicitud. Si no hay horarios, tu solicitud quedará pendiente
-                y secretaría coordinará contigo una fecha y hora.
+                solicitud. Si no hay horarios, puedes enviarla sin fecha.
+                Asistencia administrativa te contactará para coordinar el horario.
               </p>
             </fieldset>
 

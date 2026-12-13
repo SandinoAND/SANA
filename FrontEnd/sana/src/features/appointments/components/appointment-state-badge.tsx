@@ -20,14 +20,16 @@ const STATE_STYLES: Record<AppointmentState, string> = {
  */
 export default function AppointmentStateBadge({
   state,
+  awaitingSchedule = false,
 }: {
   state: AppointmentState;
+  awaitingSchedule?: boolean;
 }) {
   return (
     <span
       className={`inline-block shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATE_STYLES[state] ?? "bg-surface-muted text-text-subtle"}`}
     >
-      {APPOINTMENT_STATE_LABELS[state] ?? state}
+      {awaitingSchedule ? "Pendiente de horario" : APPOINTMENT_STATE_LABELS[state] ?? state}
     </span>
   );
 }

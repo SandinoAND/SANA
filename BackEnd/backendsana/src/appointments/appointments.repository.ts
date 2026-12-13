@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { UserRole } from '../models/user-role.enum.js';
 import {
   FIELD_AAD,
   personVulnerabilitiesAad,
@@ -1833,6 +1834,23 @@ export class AppointmentsRepository {
         WHERE per.per_state = 'activo'
         ORDER BY per.per_name`,
     );
+  }
+
+  /** Only active staff with a verified account can receive scheduling alerts. */
+  async findSchedulingRecipients(appId: number): Promise<string[]> {
+    const rows = await this.dataSource.query<{ email: string }[]>(
+      `SELECT DISTINCT lower(trim(p.per_email)) AS email
+       FROM appointments a
+       JOIN person p ON p.per_id <> a.req_id
+       JOIN users u ON u.use_id = p.per_id AND u.user_email_verified
+       JOIN person_rol pr ON pr.per_id = p.per_id AND pr.pr_active
+       JOIN rol r ON r.rol_id = pr.rol_id
+       WHERE a.app_id = $1 AND a.app_state = 'pendiente' AND a.app_date IS NULL
+         AND p.per_state = 'activo'
+         AND r.rol_description = $2 AND trim(p.per_email) <> ''`,
+      [appId, UserRole.Secretary],
+    );
+    return rows.map(({ email }) => email);
   }
 
   /**

@@ -235,6 +235,7 @@ describe("my requests section package gating", () => {
 
     render(<MyRequestsSection />);
 
+    expect(screen.getAllByText("Pendiente de horario")).toHaveLength(1);
     const appointmentIds = () =>
       screen.getAllByText(/Solicitud #/).map((element) => element.textContent);
     expect(appointmentIds()).toEqual([

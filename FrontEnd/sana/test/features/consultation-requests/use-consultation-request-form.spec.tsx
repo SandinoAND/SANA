@@ -78,6 +78,15 @@ describe("public consultation request availability", () => {
     );
   });
 
+  it("does not treat an availability error as an empty schedule", async () => {
+    mocks.fetchConsultantAvailability.mockRejectedValueOnce(new Error("network"));
+    const { result } = renderHook(() => useConsultationRequestForm("self"));
+    await waitFor(() => expect(result.current.isAvailabilityLoading).toBe(false));
+    expect(result.current.canRequestWithoutSlot).toBe(false);
+    await act(async () => { await result.current.send(); });
+    expect(mocks.submitConsultationRequest).not.toHaveBeenCalled();
+  });
+
   it("still requires a slot when availability exists", async () => {
     mocks.fetchConsultantAvailability.mockResolvedValueOnce([
       {
