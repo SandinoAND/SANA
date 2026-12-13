@@ -157,7 +157,7 @@ describe("care package service", () => {
       "https://sana.example",
     );
     expect(firstUrl.searchParams.get("appointmentStart")).toBe(
-      "2026-11-17T13:00:00-05:00",
+      "2026-11-17T17:29:00.000Z",
     );
     expect(firstUrl.searchParams.get("delayHours")).toBe("720");
     expect(firstUrl.searchParams.get("duration")).toBe("40");

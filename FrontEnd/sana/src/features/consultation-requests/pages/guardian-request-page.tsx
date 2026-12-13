@@ -598,9 +598,8 @@ export default function GuardianRequestPage() {
 
                 <p className="rounded-xl bg-primary-soft/40 p-4 text-sm text-text-muted">
                   Si eliges un horario, la cita del menor queda confirmada al
-                  enviar la solicitud. Si no hay horarios, la solicitud del
-                  menor quedará pendiente y secretaría coordinará contigo una
-                  fecha y hora.
+                  enviar la solicitud. Si no hay horarios, puedes enviarla sin fecha.
+                  Asistencia administrativa te contactará para coordinar el horario.
                 </p>
               </fieldset>
 

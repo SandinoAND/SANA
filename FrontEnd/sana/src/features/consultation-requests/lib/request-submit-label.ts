@@ -12,7 +12,7 @@ export function getRequestSubmitLabel(
 ): string {
   if (isSaving) return "Enviando…";
   if (canRequestWithoutSlot) {
-    return "Solicitar cita pendiente por confirmar";
+    return "Enviar solicitud sin horario";
   }
   return defaultLabel;
 }

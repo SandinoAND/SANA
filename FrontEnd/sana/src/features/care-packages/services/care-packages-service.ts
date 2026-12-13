@@ -1,9 +1,5 @@
 import { ENDPOINTS } from "@/services/api/endpoints";
 import { httpClient } from "@/services/api/http-client";
-import {
-  buildSlotDateTime,
-  COLOMBIA_UTC_OFFSET,
-} from "@/lib/date/slot-datetime";
 import type { ConsultantAvailabilitySlot } from "@/features/consultation-requests/types/consultation-request-types";
 import type {
   ApproveCarePackagePayload,
@@ -25,22 +21,12 @@ const PACKAGE_AVAILABILITY_HOURS = 720;
 const PACKAGE_SESSION_DURATION_MINUTES = 40;
 
 /**
- * Builds the shared 30-day availability query starting at the next Colombia hour.
+ * Builds the shared 30-day availability query from the current instant.
  * @returns Availability query parameters for the package calendars.
  */
 function buildPackageAvailabilityQuery(): URLSearchParams {
-  const offsetHours = Number(COLOMBIA_UTC_OFFSET.slice(0, 3));
-  const nextColombiaHour = new Date(
-    Date.now() + offsetHours * 60 * 60 * 1000,
-  );
-  nextColombiaHour.setUTCHours(nextColombiaHour.getUTCHours() + 1, 0, 0, 0);
-
-  const firstSlotStart = buildSlotDateTime(
-    nextColombiaHour.toISOString().slice(0, 10),
-    nextColombiaHour.toISOString().slice(11, 19),
-  );
   return new URLSearchParams({
-    appointmentStart: firstSlotStart,
+    appointmentStart: new Date().toISOString(),
     delayHours: String(PACKAGE_AVAILABILITY_HOURS),
     duration: String(PACKAGE_SESSION_DURATION_MINUTES),
   });

@@ -1,6 +1,5 @@
 import { ENDPOINTS } from "@/services/api/endpoints";
 import { httpClient } from "@/services/api/http-client";
-import { buildSlotDateTime, getColombiaToday } from "@/lib/date/slot-datetime";
 import type {
   ConsultantAvailabilitySlot,
   ConsultationRequestPayload,
@@ -45,12 +44,8 @@ export async function listGuardianRelationships(
 export async function fetchConsultantAvailability(
   signal?: AbortSignal,
 ): Promise<ConsultantAvailabilitySlot[]> {
-  // Start at Colombia midnight so hourly slots align to whole hours.
-  const todayBogota = getColombiaToday();
-  const appointmentStart = buildSlotDateTime(todayBogota, "00:00:00");
-
+  // Use the same rolling window as the server's submission check.
   const params = new URLSearchParams({
-    appointmentStart,
     delayHours: "720",
     duration: "40",
   });

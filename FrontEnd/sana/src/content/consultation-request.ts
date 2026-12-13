@@ -82,7 +82,7 @@ export const REQUEST_CONTENT = {
    success: {
     title: "Solicitud enviada con éxito",
     description:
-      "Registramos tu solicitud correctamente. Una asistente administrativa se pondrá en contacto contigo para confirmar tu cita.",
+      "Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.",
     confirmedTitle: "¡Tu cita quedó confirmada!",
     confirmedDescriptionPrefix: "Te esperamos el",
     confirmedDescriptionSuffix:

@@ -20,5 +20,7 @@ describe("consultation request service", () => {
     const requestUrl = vi.mocked(httpClient.get).mock.calls[0][0];
     expect(requestUrl).toContain(ENDPOINTS.consultantAvailability);
     expect(requestUrl).toContain("duration=40");
+    expect(requestUrl).toContain("delayHours=720");
+    expect(requestUrl).not.toContain("appointmentStart=");
   });
 });

@@ -12,6 +12,7 @@ import SlotPicker from "../components/slot-picker";
 import { useAppointmentDetail } from "../hooks/use-appointment-detail";
 import {
   APPOINTMENT_MODE_LABELS,
+  isAwaitingSchedule,
   colombiaToday,
   formatCalendarDate,
   formatDate,
@@ -235,7 +236,10 @@ export default function AppointmentDetailPage({ appointmentId }: Props) {
           </p>
         </div>
 
-        <AppointmentStateBadge state={appointment.appState} />
+        <AppointmentStateBadge
+          state={appointment.appState}
+          awaitingSchedule={isAwaitingSchedule(appointment)}
+        />
       </div>
 
       <div className="mt-6 space-y-6">

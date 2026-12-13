@@ -19,7 +19,7 @@ export function buildAppointmentRequestedEmail(
   params: AppointmentRequestedEmailParams,
 ): GeneratedEmail {
   const portalUrl =
-    params.portalUrl || 'https://fundacionhuellitas.vercel.app/iniciar-sesion';
+    params.portalUrl || 'https://fundaciondejandohuellasfelices.vercel.app/iniciar-sesion';
 
   const requesterName =
     params.requesterName?.trim() ||
@@ -36,7 +36,7 @@ export function buildAppointmentRequestedEmail(
       Hola <strong>${escapeHtml(requesterName)}</strong>,
     </p>
     <p style="margin: 0 0 20px 0;">
-      Hemos recibido tu solicitud de cita psicológica en la <strong>Fundación Dejando Huellas Felices</strong>. Nuestro equipo de coordinación revisará la disponibilidad para asignarte profesional y horario.
+      Hemos recibido tu solicitud de cita psicológica en la <strong>Fundación Dejando Huellas Felices</strong>. Tu solicitud está <strong>pendiente de horario</strong>. Asistencia administrativa te contactará para coordinar la fecha y la hora.
     </p>
 
     <!-- Appointment Summary Card -->
@@ -91,7 +91,7 @@ export function buildAppointmentRequestedEmail(
 
   const text = [
     `Hola ${requesterName},`,
-    'Recibimos tu solicitud de cita correctamente.',
+    'Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.',
     `Radicado: ${params.appId}`,
     `Paciente: ${patientName}`,
     `Modalidad: ${params.appType}`,

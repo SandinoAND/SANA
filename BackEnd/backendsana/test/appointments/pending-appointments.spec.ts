@@ -87,8 +87,10 @@ function setupCarePackagesService() {
   const schedule = {
     findAvailability: vi.fn().mockResolvedValue([]),
   };
+  const alerts = { notifySchedulingTeam: vi.fn() };
   return {
-    service: new CarePackagesService(db as never, schedule as never),
+    service: new CarePackagesService(db as never, schedule as never, undefined, alerts as never),
+    alerts,
     queryMock,
     schedule,
   };
@@ -572,7 +574,7 @@ describe('ScheduleRepository extraordinary slots and reservation safety', () => 
 
 describe('CarePackagesService pending sessions and follow-up valuations', () => {
   it('creates a pending session inside an active care package when treating psychologist has no availability', async () => {
-    const { service, queryMock, schedule } = setupCarePackagesService();
+    const { service, queryMock, schedule, alerts } = setupCarePackagesService();
     schedule.findAvailability.mockResolvedValue([]);
     queryMock
       .mockResolvedValueOnce([
@@ -603,6 +605,7 @@ describe('CarePackagesService pending sessions and follow-up valuations', () => 
 
     const created = await service.scheduleAppointment(1, {}, { requesterId: 42 });
 
+    expect(alerts.notifySchedulingTeam).toHaveBeenCalledWith(91);
     expect(created).toMatchObject({
       appId: 91,
       appDate: null,
@@ -620,7 +623,7 @@ describe('CarePackagesService pending sessions and follow-up valuations', () => 
   });
 
   it('rejects pending care-package session with 409 AVAILABILITY_EXISTS when psychologist has slots', async () => {
-    const { service, queryMock, schedule } = setupCarePackagesService();
+    const { service, queryMock, schedule, alerts } = setupCarePackagesService();
     schedule.findAvailability.mockResolvedValue([
       { date: '2099-05-01', startTime: '09:00:00', endTime: '09:40:00', psychologists: [] },
     ]);
@@ -647,6 +650,7 @@ describe('CarePackagesService pending sessions and follow-up valuations', () => 
       status: 409,
       response: expect.objectContaining({ error: 'AVAILABILITY_EXISTS' }),
     });
+    expect(alerts.notifySchedulingTeam).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate pending session in the same care package with 409 PENDING_APPOINTMENT_ALREADY_EXISTS', async () => {
@@ -753,7 +757,7 @@ describe('CarePackagesService pending sessions and follow-up valuations', () => 
   });
 
   it('creates a pending follow-up valuation when treating psychologist has no availability and rejects when slots exist', async () => {
-    const { service, queryMock, schedule } = setupCarePackagesService();
+    const { service, queryMock, schedule, alerts } = setupCarePackagesService();
     const finalizedPkg = {
       cp_id: 1,
       cp_state: 'finalizado',
@@ -784,6 +788,7 @@ describe('CarePackagesService pending sessions and follow-up valuations', () => 
       ]);
 
     const pending = await service.scheduleFollowUpValuation(1, {}, 42);
+    expect(alerts.notifySchedulingTeam).toHaveBeenCalledWith(99);
     expect(pending).toMatchObject({
       appId: 99,
       appDate: null,

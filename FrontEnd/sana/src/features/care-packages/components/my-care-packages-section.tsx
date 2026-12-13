@@ -206,7 +206,7 @@ export default function MyCarePackagesSection() {
     }
     const bookingNoticeText = (isPending: boolean) => {
       if (isPending) {
-        return "Tu solicitud quedó pendiente de confirmación. Secretaría coordinará contigo el horario.";
+        return "Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.";
       }
       if (canBookFollowUp) {
         return "Tu valoración de continuidad quedó agendada con el psicólogo tratante.";
@@ -279,7 +279,7 @@ export default function MyCarePackagesSection() {
                   <Clock3 size={15} aria-hidden />
                   {appointment.appDate
                     ? formatDateTime(appointment.appDate)
-                    : "Pendiente de asignación"}
+                    : "Pendiente de horario"}
                 </span>
                 <span className="text-xs capitalize text-text-subtle">
                   {appointment.appState}
@@ -299,7 +299,7 @@ export default function MyCarePackagesSection() {
               ? "sesión está"
               : "sesiones están"}{" "}
             pendiente{carePackage.pendingSessions === 1 ? "" : "s"} de
-            coordinación con secretaría.
+            horario. Asistencia administrativa te contactará.
           </p>
         )}
 

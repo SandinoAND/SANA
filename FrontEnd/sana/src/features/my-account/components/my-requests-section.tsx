@@ -294,7 +294,7 @@ export default function MyRequestsSection() {
    * @returns Nothing.
    */
   function handleCreated(
-    notice = "Tu solicitud fue enviada. Una asistente te contactará para confirmar la cita.",
+    notice = "Tu solicitud quedó pendiente de horario. Asistencia administrativa te contactará para coordinar la fecha y la hora.",
   ) {
     setIsNewRequestOpen(false);
     requests.reload(notice);

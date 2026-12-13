@@ -128,7 +128,7 @@ describe("my care packages section", () => {
 
     render(<MyCarePackagesSection />);
     expect(
-      await screen.findByText(/1 sesión está pendiente de coordinación/),
+      await screen.findByText(/1 sesión está pendiente de horario. Asistencia administrativa te contactará/),
     ).toBeTruthy();
   });
 
