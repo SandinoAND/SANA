@@ -5,7 +5,12 @@ import PageDecor from "@/components/ui/page-decor";
  * Page for logging in to the application.
  * @returns The login page.
  */
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ motivo?: string }>;
+}) {
+  const expired = (await searchParams).motivo === "expirada";
   return (
     <main className="relative flex flex-1 items-center justify-center overflow-hidden px-6 py-16">
       <PageDecor variant="auth" />
@@ -23,6 +28,12 @@ export default function LoginPage() {
         <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight text-primary-dark">
           Iniciar sesión
         </h1>
+
+        {expired && (
+          <p role="alert" className="mt-4 font-medium text-primary-dark">
+            Tu sesión expiró. Vuelve a iniciar sesión para continuar.
+          </p>
+        )}
 
         <p className="mx-auto mt-4 max-w-sm leading-relaxed text-text-muted">
           Accede a tus citas, gestiona la atención o administra la plataforma según tu rol autorizado.

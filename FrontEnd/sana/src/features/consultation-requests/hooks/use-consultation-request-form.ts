@@ -150,17 +150,6 @@ const ERROR_CODE_MESSAGES: Record<string, string> = {
 };
 
 /**
- * Backend error code for an already registered requester.
- */
-const ALREADY_REGISTERED_CODE = "REQUESTER_ALREADY_REGISTERED";
-
-/**
- * User-facing message for an already registered requester.
- */
-const ALREADY_REGISTERED_MESSAGE =
-  "No pudimos asociar la solicitud con esos datos. Verifica tu correo y documento, o inicia sesión si ya tienes una cuenta.";
-
-/**
  * Maps package-flow conflicts to instructions for public requesters.
  * @param error Backend API error.
  * @returns A specific instruction for package-related conflicts, or undefined.
@@ -583,8 +572,6 @@ export function useConsultationRequestForm(patientType: PatientType) {
       if (fields.length > 0) {
         setServerErrors(mapped);
         window.setTimeout(scrollToFirstError, 50);
-      } else if (error.code === ALREADY_REGISTERED_CODE) {
-        setSubmitError(ALREADY_REGISTERED_MESSAGE);
       } else if (packageErrorMessage) {
         setSubmitError(packageErrorMessage);
       } else if (error.status >= 500) {

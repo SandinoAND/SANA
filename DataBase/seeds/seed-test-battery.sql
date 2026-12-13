@@ -489,7 +489,8 @@ VALUES
     (2, 1190001002, 'Valeria Sofía Martínez Ramírez',  pg_temp.seed_age(12, 70), 'F'),
     (3, 1190001003, 'Matías Alejandro Sánchez Rojas',  pg_temp.seed_age(8, 120), 'M'),
     (4, 1190001004, 'Salomé Valentina Fierro Pérez',   pg_temp.seed_age(14, 25), 'F'),
-    (5, 1190001005, 'Tomás Felipe López Quintero',     pg_temp.seed_age(7, 60),  'M');
+    (5, 1190001005, 'Tomás Felipe López Quintero',     pg_temp.seed_age(7, 60),  'M'),
+    (6, 1190001006, 'Lucía Ejemplo', pg_temp.seed_age(9, 30), 'F');
 
 INSERT INTO public.requester_dependent (req_id, dep_id, rel_id, rd_assigned_at)
 VALUES
@@ -497,6 +498,7 @@ VALUES
     (15, 2, 4, pg_temp.seed_now() - interval '48 days'), -- abuelo/a
     (18, 3, 2, pg_temp.seed_now() - interval '10 days'), -- padre
     (21, 4, 3, pg_temp.seed_now() - interval '12 days'), -- tio/a
+    (18, 6, 2, pg_temp.seed_now() - interval '5 days'),
     (13, 5, 1, pg_temp.seed_now() - interval '15 days'); -- madre (menor con inasistencia previa, priorCount=1)
 
 -- =============================================================================
@@ -816,13 +818,20 @@ VALUES
         NULL, NULL, NULL
     ),
     -- App 43: Per 21 — Valoración CONFIRMADA en el pasado reciente (ayer 15:00 Bogotá) con Psy 7
-    --         Lista para probar inasistencia (PATCH /appointments/43/no-show o /status, now >= app_date + 20 min).
+    --         Lista para probar inasistencia (PATCH /appointments/43/no-show o /status, now >= app_date + 15 min).
     (
         43, 7, 2, 21, 21, NULL,
         (((pg_temp.seed_date() - 1)::timestamp + TIME '15:00:00') AT TIME ZONE 'America/Bogota'),
         'confirmada', 'presencial',
         'Orientación personal sobre sobrecarga familiar y acompañamiento escolar.',
         NULL, pg_temp.seed_now() - interval '5 days', 40, NULL, 'valoracion', 'gcal_evt_sana_0043',
+        NULL, NULL, NULL
+    ),
+    -- App 45: solicitud infantil pendiente para el flujo de descarte de secretaría.
+    (
+        45, NULL, NULL, 18, NULL, 6, NULL, 'pendiente', 'presencial',
+        'Solicitud infantil sin horario para prueba de descarte.',
+        NULL, pg_temp.seed_now() - interval '1 day', NULL, NULL, 'valoracion', NULL,
         NULL, NULL, NULL
     ),
     -- App 44: Dep 5 (hijo menor de Per 13) — Valoración pasada en estado 'no_asistio' (priorCount = 1, sin paquete)

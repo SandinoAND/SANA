@@ -260,7 +260,7 @@ export class ScheduleRepository {
     psychologistId: number,
     blockId: number,
   ): Promise<'deleted' | 'occupied' | 'not_found'> {
-    const deleted = await this.dataSource.query<{ sch_id: number }[]>(
+    const [, affected] = await this.dataSource.query<[{ sch_id: number }[], number]>(
       `DELETE FROM schedule s
        WHERE s.sch_id = $1
          AND s.psy_id = $2
@@ -279,7 +279,7 @@ export class ScheduleRepository {
        RETURNING s.sch_id`,
       [blockId, psychologistId],
     );
-    if (deleted.length > 0) return 'deleted';
+    if (affected > 0) return 'deleted';
 
     const rows = await this.dataSource.query<{
       exists: boolean;
@@ -439,7 +439,7 @@ export class ScheduleRepository {
     psychologistId: number,
     blockId: number,
   ): Promise<'deleted' | 'occupied' | 'not_found'> {
-    const deleted = await this.dataSource.query<{ srb_id: number }[]>(
+    const [, affected] = await this.dataSource.query<[{ srb_id: number }[], number]>(
       `DELETE FROM schedule_recurring_blocks r
        WHERE r.srb_id = $1
          AND r.psy_id = $2
@@ -461,7 +461,7 @@ export class ScheduleRepository {
        RETURNING r.srb_id`,
       [blockId, psychologistId],
     );
-    if (deleted.length > 0) return 'deleted';
+    if (affected > 0) return 'deleted';
 
     const rows = await this.dataSource.query<{
       exists: boolean;

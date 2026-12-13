@@ -212,7 +212,12 @@ export class ConsultantsService {
   async findAll(): Promise<ConsultantResponse[]> {
     const consultants = await this.personRepository
       .createQueryBuilder('person')
-      .innerJoin('person.personRols', 'pr', 'pr.rolId = :roleId AND pr.active = true', { roleId: 3 })
+      .innerJoin(
+        PersonRol,
+        'pr',
+        'pr.per_id = person.per_id AND pr.rol_id = :roleId AND pr.pr_active = true',
+        { roleId: 3 },
+      )
       .orderBy('person.perName', 'ASC')
       .getMany();
 

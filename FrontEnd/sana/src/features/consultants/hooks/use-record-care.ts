@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppointmentTiming } from "@/features/my-appointments/hooks/use-appointment-timing";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/types/api-types";
 import type {
@@ -160,6 +161,7 @@ export function useRecordCare(preselectedId: number | null) {
   const selectedAppointment = appointments.find(
     (appointment) => appointment.appId === selectedId,
   );
+  const { started } = useAppointmentTiming(selectedAppointment?.appDate ?? null);
   const isAssessment = selectedAppointment?.appKind === "valoracion";
 
   /**
@@ -190,7 +192,7 @@ export function useRecordCare(preselectedId: number | null) {
    * @returns A promise that resolves when saving finishes.
    */
   const save = useCallback(async () => {
-    if (!selectedAppointment) return;
+    if (!selectedAppointment || !started) return;
 
     const appId = selectedAppointment.appId;
 
@@ -256,6 +258,7 @@ export function useRecordCare(preselectedId: number | null) {
     }
   }, [
     selectedAppointment,
+    started,
     observation,
     termsAccepted,
     completedIds,
@@ -269,6 +272,7 @@ export function useRecordCare(preselectedId: number | null) {
     isLoading,
     loadError,
     selectedAppointment,
+    started,
     selectAppointment,
     observation,
     changeObservation,

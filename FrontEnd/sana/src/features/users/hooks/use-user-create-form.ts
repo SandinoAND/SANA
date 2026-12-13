@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { requiresProfessionalData } from "@/config/roles";
+import { ApiError } from "@/types/api-types";
 import { useForm } from "@/hooks/use-form";
 import { getUserMutationErrorMessage } from "../lib/user-error-message";
 import { createUser } from "../services/users-service";
@@ -35,6 +36,7 @@ export function useUserCreateForm() {
   });
 
   const [isSaving, setIsSaving] = useState(false);
+  const [documentError, setDocumentError] = useState<{ value: string; message: string } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const { values, setValue, submit } = form;
@@ -63,6 +65,7 @@ export function useUserCreateForm() {
 
     setIsSaving(true);
     setSubmitError(null);
+    setDocumentError(null);
 
     try {
       const result = await createUser({
@@ -87,6 +90,10 @@ export function useUserCreateForm() {
 
       router.push("/usuarios");
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.fieldErrors.identityDocument) {
+        setDocumentError({ value: submitted.identityDocument, message: error.fieldErrors.identityDocument });
+        return;
+      }
       setSubmitError(
         getUserMutationErrorMessage(error, "No pudimos crear la cuenta."),
       );
@@ -97,6 +104,9 @@ export function useUserCreateForm() {
 
   return {
     ...form,
+    errors: documentError?.value === values.identityDocument
+      ? { ...form.errors, identityDocument: documentError.message }
+      : form.errors,
     toggleRole,
     needsProfessionalData,
     isSaving,

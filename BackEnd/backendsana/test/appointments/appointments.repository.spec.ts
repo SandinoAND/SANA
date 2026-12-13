@@ -243,7 +243,7 @@ describe('AppointmentsRepository.upsertRequester', () => {
 
     await expect(
       repository.upsertRequester(requester(), manager as never),
-    ).rejects.toMatchObject({ name: 'RequesterIdentityConflictError' });
+    ).rejects.toMatchObject({ name: 'RequesterIdentityConflictError', reason: 'email' });
 
     expect(manager.query.mock.calls[0][0]).toContain('lower(p.per_email) = lower($2)');
     expect(manager.query).toHaveBeenCalledOnce();

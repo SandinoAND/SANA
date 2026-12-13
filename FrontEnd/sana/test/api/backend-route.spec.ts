@@ -9,13 +9,41 @@ vi.mock("@/lib/auth0", () => ({
   auth0: { getAccessToken: mocks.getAccessToken },
 }));
 
-import { GET, POST } from "../../src/app/api/backend/[...path]/route";
+import { GET, PATCH, POST } from "../../src/app/api/backend/[...path]/route";
 
 const routeContext = (path: string[]) => ({
   params: Promise.resolve({ path }),
 });
 
 describe("backend API route authentication forwarding", () => {
+  const cancel = () => PATCH(
+    new Request("https://sana.example.com/api/backend/appointments/1/cancel", {
+      method: "PATCH", body: "{}",
+    }),
+    routeContext(["appointments", "1", "cancel"]),
+  );
+
+  it("renews a rejected token once before cancelling", async () => {
+    vi.stubGlobal("fetch", mocks.fetch);
+    mocks.getAccessToken.mockResolvedValueOnce({ token: "old" }).mockResolvedValueOnce({ token: "new" });
+    mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect((await cancel()).status).toBe(204);
+    expect(mocks.getAccessToken).toHaveBeenLastCalledWith({ refresh: true });
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+    expect(mocks.fetch.mock.calls[1][1].headers.Authorization).toBe("Bearer new");
+  });
+
+  it("hides technical errors when the session cannot be renewed", async () => {
+    vi.stubGlobal("fetch", mocks.fetch);
+    mocks.getAccessToken.mockRejectedValueOnce(new Error("missing session"));
+    mocks.fetch.mockResolvedValueOnce(new Response("Access token is required", { status: 401 }));
+    const response = await cancel();
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: "SESSION_EXPIRED" });
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();

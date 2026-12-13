@@ -3225,7 +3225,7 @@
           ]
         },
         {
-          "name": "03.11 [Psicólogo] Eliminar bloque recurrente con citas activas (srb_id=7) — 409",
+          "name": "03.11 [Psicólogo] Eliminar bloque recurrente con citas activas (srb_id=9) — 409",
           "request": {
             "auth": {
               "type": "bearer",
@@ -3246,7 +3246,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/schedule/me/recurring-blocks/7",
+              "raw": "{{baseUrl}}/schedule/me/recurring-blocks/9",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3254,10 +3254,10 @@
                 "schedule",
                 "me",
                 "recurring-blocks",
-                "7"
+                "9"
               ]
             },
-            "description": "Caso negativo: la regla de jueves mañana (srb_id=7) cubre la cita confirmada app_id=16."
+            "description": "La regla del viernes por la mañana (srb_id=9) cubre la cita confirmada app_id=31."
           },
           "response": [],
           "event": [
@@ -4334,7 +4334,7 @@
           ]
         },
         {
-          "name": "05.06 [Público] Solicitud adulto SIN franja (pendiente) — 201",
+          "name": "05.06 [Público] Solicitud adulto SIN franja con disponibilidad — 409",
           "request": {
             "auth": {
               "type": "noauth"
@@ -4362,7 +4362,7 @@
                 "request"
               ]
             },
-            "description": "Registra una solicitud sin franja en estado 'pendiente' para probar el flujo completo de secretaría (guarda pendingAppId).",
+            "description": "La primera valoración requiere elegir una franja si hay horarios disponibles.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"requesterName\": \"Consultante E2E Pendiente {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107573{{runSuffix}}\",\n  \"requesterContactNumber\": \"320730{{runSuffix}}\",\n  \"requesterEmail\": \"e2e.pendiente.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1991-03-18\",\n  \"requesterGender\": \"M\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"self\",\n  \"appType\": \"virtual\",\n  \"appReason\": \"Solicitud sin franja para probar flujo de secretaría.\"\n}",
@@ -4380,12 +4380,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 201', function () {",
-                  "  pm.response.to.have.status(201);",
-                  "});",
-                  "pm.test('Saves pendingAppId', () => {",
-                  "  const d = pm.response.json();",
-                  "  pm.collectionVariables.set('pendingAppId', String(d.appId));",
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Requires a slot when availability exists', () => {",
+                  "  pm.expect(pm.response.json().error).to.eql('AVAILABILITY_EXISTS');",
                   "});"
                 ]
               }
@@ -4393,7 +4390,7 @@
           ]
         },
         {
-          "name": "05.07 [Público] Solicitud para menor de edad sin franja (pendiente) — 201",
+          "name": "05.07 [Público] Solicitud para menor de edad sin franja con disponibilidad — 409",
           "request": {
             "auth": {
               "type": "noauth"
@@ -4421,7 +4418,7 @@
                 "request"
               ]
             },
-            "description": "Registra solicitud de dependiente en estado 'pendiente' (guarda dependentAppId).",
+            "description": "La primera valoración requiere elegir una franja si hay horarios disponibles.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"requesterName\": \"Acudiente E2E {{runSuffix}}\",\n  \"requesterCardType\": \"CC\",\n  \"requesterIdentityDocument\": \"107572{{runSuffix}}\",\n  \"requesterContactNumber\": \"320720{{runSuffix}}\",\n  \"requesterEmail\": \"e2e.acudiente.{{runSuffix}}@example.com\",\n  \"requesterBirthdate\": \"1986-04-20\",\n  \"requesterGender\": \"F\",\n  \"requesterTermsAccepted\": true,\n  \"patientType\": \"dependent\",\n  \"dependentName\": \"Menor E2E {{runSuffix}}\",\n  \"dependentIdentityDocument\": \"119572{{runSuffix}}\",\n  \"dependentBirthdate\": \"{{minorBirthdate}}\",\n  \"dependentGender\": \"M\",\n  \"relationshipId\": 1,\n  \"dependentTermsAccepted\": true,\n  \"appType\": \"presencial\",\n  \"appReason\": \"Acompañamiento escolar infantil (flujo E2E menor).\",\n  \"residenceZone\": \"Neiva, Huila\"\n}",
@@ -4439,12 +4436,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status code is 201', function () {",
-                  "  pm.response.to.have.status(201);",
-                  "});",
-                  "pm.test('Saves dependentAppId', () => {",
-                  "  const d = pm.response.json();",
-                  "  pm.collectionVariables.set('dependentAppId', String(d.appId));",
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Requires a slot when availability exists', () => {",
+                  "  pm.expect(pm.response.json().error).to.eql('AVAILABILITY_EXISTS');",
                   "});"
                 ]
               }
@@ -4503,6 +4497,14 @@
                   "  const arr = pm.response.json();",
                   "  pm.expect(arr.length).to.be.above(0);",
                   "  arr.forEach((a) => pm.expect(a.appReason).to.eql(null));",
+                  "});",
+                  "pm.test('Loads pending adult and dependent requests from the test seed', () => {",
+                  "  const pending = pm.response.json();",
+                  "  for (const [id, type, key] of [[23, 'self', 'pendingAppId'], [45, 'dependent', 'dependentAppId']]) {",
+                  "    const appointment = pending.find(a => a.appId === id);",
+                  "    pm.expect(appointment).to.include({ appState: 'pendiente', patientType: type });",
+                  "    pm.collectionVariables.set(key, String(id));",
+                  "  }",
                   "});"
                 ]
               }
@@ -4709,7 +4711,7 @@
             "description": "Pasa la solicitud a 'asignada', bloquea franja en schedule_occupancy y registra appointment_assignment_history.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotAssignProvisional}}\",\n  \"appDuration\": 60,\n  \"appType\": \"virtual\"\n}",
+              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotAssignProvisional}}\",\n  \"appDuration\": 40,\n  \"appType\": \"virtual\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4774,10 +4776,10 @@
                 "assign"
               ]
             },
-            "description": "Caso negativo: no permite reasignar una cita ya asignada al mismo psicólogo.",
+            "description": "No se permite repetir la asignación al mismo psicólogo en la misma franja.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 60\n}",
+              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotAssignProvisional}}\",\n  \"appDuration\": 40\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4844,7 +4846,7 @@
             "description": "Reasigna a Psy 7 y actualiza ocupación y trazabilidad.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 60,\n  \"reassignmentReason\": \"Reasignación de prueba por disponibilidad de horario.\"\n}",
+              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 40,\n  \"reassignmentReason\": \"Reasignación de prueba por disponibilidad de horario.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4908,7 +4910,7 @@
             "description": "Caso negativo: una cita asignada debe confirmarse con el mismo psicólogo y franja asignados.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 60\n}",
+              "raw": "{\n  \"psyId\": 5,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 40\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4975,7 +4977,7 @@
             "description": "Confirma la cita de forma definitiva.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 60\n}",
+              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReassign}}\",\n  \"appDuration\": 40\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -6104,7 +6106,7 @@
                 "status"
               ]
             },
-            "description": "Valida la ventana de gracia de 20 minutos: una cita futura no puede marcarse como no_asistio (NO_SHOW_TOO_EARLY).",
+            "description": "Valida la ventana de gracia de 15 minutos: una cita futura no puede marcarse como no_asistio (NO_SHOW_TOO_EARLY).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"state\": \"no_asistio\"\n}",
@@ -6782,7 +6784,7 @@
                 "no-show"
               ]
             },
-            "description": "Caso positivo: App 43 está confirmada en el pasado reciente (ayer 15:00 Bogotá), cumpliendo now >= app_date + 20 min."
+            "description": "Caso positivo: App 43 está confirmada en el pasado reciente (ayer 15:00 Bogotá), cumpliendo now >= app_date + 15 min."
           },
           "response": [],
           "event": [
@@ -7016,7 +7018,7 @@
             "description": "Caso negativo: una remisión debe asignarse al psicólogo al que fue remitida (Psy 6).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReferralAssign}}\",\n  \"appDuration\": 60\n}",
+              "raw": "{\n  \"psyId\": 7,\n  \"appDate\": \"{{slotReferralAssign}}\",\n  \"appDuration\": 40\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7339,7 +7341,7 @@
             "description": "Caso feliz: asigna franja a la valoración remitida 19 (pasa de 'remitida' a 'asignada').",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"psyId\": 6,\n  \"appDate\": \"{{slotReferralAssign}}\",\n  \"appDuration\": 60,\n  \"appType\": \"virtual\"\n}",
+              "raw": "{\n  \"psyId\": 6,\n  \"appDate\": \"{{slotReferralAssign}}\",\n  \"appDuration\": 40,\n  \"appType\": \"virtual\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

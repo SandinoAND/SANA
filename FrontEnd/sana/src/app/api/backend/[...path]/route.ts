@@ -56,12 +56,11 @@ async function forward(
 
   const forwardedFor = clientIp(request);
 
-  let response: Response;
-  try {
-    response = await fetch(target, {
+  const send = (accessToken?: string) =>
+    fetch(target, {
       method: request.method,
       headers: {
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(forwardedFor ? { "X-Forwarded-For": forwardedFor } : {}),
         "Content-Type": "application/json",
         Origin: process.env.APP_BASE_URL ?? "http://localhost:5173",
@@ -69,6 +68,24 @@ async function forward(
       body: body || undefined,
       cache: "no-store",
     });
+
+  let response: Response;
+  try {
+    response = await send(token);
+    // The SDK handles expiration. Retry once if the guard rejected a cached token.
+    if (response.status === 401 && token) {
+      const renewed = await auth0.getAccessToken({ refresh: true }).catch(() => null);
+      if (renewed?.token && renewed.token !== token) {
+        await response.body?.cancel();
+        response = await send(renewed.token);
+      }
+    }
+    if (response.status === 401 && !isPublicWithoutSession) {
+      return Response.json(
+        { error: "SESSION_EXPIRED", message: "Tu sesión expiró. Vuelve a iniciar sesión." },
+        { status: 401 },
+      );
+    }
   } catch {
     return Response.json(
       { message: "No pudimos conectarnos con el servidor." },

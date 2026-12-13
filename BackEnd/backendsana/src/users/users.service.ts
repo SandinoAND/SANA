@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, Not, Repository } from 'typeorm';
 import { SecurityLogService } from '../security-logs/security-log.service.js';
 import { UserRole } from '../models/user-role.enum.js';
 import { AssignedRoleDto } from './dto/assigned-role.dto.js';
@@ -385,6 +385,7 @@ export class UsersService {
         .where('lower(person.per_email) = :email', { email })
         .getOne();
 
+      await this.checkDocument(manager, dto.identityDocument, existing?.perId);
       if (existing) {
         const hasClaimedAccount = await manager.exists(UserAccount, {
           where: { useId: existing.perId },
@@ -453,7 +454,7 @@ export class UsersService {
         `Module:users, Function:create, result-success: personId-${created.perId}, email-${email}, roleId-${dto.roleId}, createdBy-${createdByUserId}`,
       );
       return this.toResponse(manager, created.perId);
-    });
+    }).catch(mapDocumentConflict);
 
     const emailTemplate = buildAccountCreatedEmail({
       fullName: dto.fullName,
@@ -470,6 +471,16 @@ export class UsersService {
     });
 
     return user;
+  }
+
+  private async checkDocument(manager: EntityManager, document: string, excludeId?: number) {
+    const taken = await manager.exists(Person, {
+      where: {
+        perIdentityDocument: document.trim(),
+        ...(excludeId === undefined ? {} : { perId: Not(excludeId) }),
+      },
+    });
+    if (taken) throw documentConflict();
   }
 
   private applyPersonProfile(person: Person, dto: CreateUserDto): void {
@@ -652,8 +663,10 @@ export class UsersService {
       const person = await this.findByIdOrFail(id, manager);
       if (dto.fullName !== undefined) person.perName = dto.fullName;
       if (dto.cardType !== undefined) person.perCardType = dto.cardType;
-      if (dto.identityDocument !== undefined)
+      if (dto.identityDocument !== undefined) {
+        await this.checkDocument(manager, dto.identityDocument, id);
         person.perIdentityDocument = dto.identityDocument;
+      }
       if (dto.phone !== undefined) person.perContactNumber = dto.phone;
       if (dto.birthdate !== undefined) person.perBirthdate = dto.birthdate;
       if (dto.gender !== undefined) person.perGender = dto.gender;
@@ -690,7 +703,7 @@ export class UsersService {
         `Module:users, Function:update, result-success: personId-${id}, fieldsUpdated-[${Object.keys(dto).join(',')}]`,
       );
       return this.toResponse(manager, id);
-    });
+    }).catch(mapDocumentConflict);
   }
 
   /**
@@ -1022,4 +1035,22 @@ export class UsersService {
         : undefined,
     };
   }
+}
+
+function documentConflict(): ConflictException {
+  const message = 'Ya existe una persona registrada con este número de documento. Verifica el número ingresado.';
+  return new ConflictException({
+    error: 'DOCUMENT_ALREADY_REGISTERED',
+    message,
+    errors: { identityDocument: message },
+  });
+}
+
+// A concurrent registration can still win after the initial check.
+function mapDocumentConflict(error: unknown): never {
+  const driver = (error as { driverError?: { code?: string; constraint?: string } })?.driverError;
+  if (driver?.code === '23505' && driver.constraint === 'Person_idocument_uq') {
+    throw documentConflict();
+  }
+  throw error;
 }

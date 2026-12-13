@@ -149,9 +149,10 @@ describe('AppointmentsService.requestAppointment', () => {
 
   it('confirms a first appointment immediately when a public slot is selected', async () => {
     const { service, repository, emailService } = setup();
+    const futureDate = new Date(Date.now() + 86_400_000).toISOString();
     repository.findById.mockResolvedValue({
       appId: 42,
-      appDate: '2026-12-10T15:00:00.000Z',
+      appDate: futureDate,
       requesterName: 'Ana Solicitante',
       requesterEmail: 'ana@example.com',
       patientName: 'Ana Solicitante',
@@ -161,7 +162,7 @@ describe('AppointmentsService.requestAppointment', () => {
 
     await expect(
       service.requestAppointment(
-        baseRequest({ appDate: '2026-12-10T15:00:00.000Z' }) as never,
+        baseRequest({ appDate: futureDate }) as never,
       ),
     ).resolves.toMatchObject({
       appId: 42,
@@ -169,20 +170,18 @@ describe('AppointmentsService.requestAppointment', () => {
     });
 
     expect(repository.createRequest).toHaveBeenCalledWith(expect.objectContaining({
-      slot: { appDate: new Date('2026-12-10T15:00:00.000Z'), duration: 40 },
+      slot: { appDate: new Date(futureDate), duration: 40 },
     }));
     expect(emailService.enqueueEmail).toHaveBeenCalledWith(expect.objectContaining({
       subject: 'Confirmación de tu cita psicológica - Fundación Dejando Huellas Felices',
     }));
   });
 
-  it('returns the same generic conflict for duplicate requester email or document', async () => {
-    const expectedResponse = {
-      error: 'REQUESTER_ALREADY_REGISTERED',
-      message: 'No se pudo asociar la solicitud con esos datos. Verifique el correo y documento, o inicie sesión si ya tiene una cuenta.',
-    };
-
-    for (const constraint of ['Person_email_uq', 'Person_idocument_uq']) {
+  it('identifies the conflicting field without disclosing personal data', async () => {
+    for (const [constraint, field, label] of [
+      ['Person_email_uq', 'requesterEmail', 'correo'],
+      ['Person_idocument_uq', 'requesterIdentityDocument', 'documento'],
+    ]) {
       const { service, repository } = setup();
       repository.createRequest.mockRejectedValue(
         new QueryFailedError('INSERT INTO person', [], {
@@ -196,7 +195,10 @@ describe('AppointmentsService.requestAppointment', () => {
       await expect(
         service.requestAppointment(baseRequest() as never),
       ).rejects.toMatchObject({
-        response: expectedResponse,
+        response: {
+          error: 'REQUESTER_ALREADY_REGISTERED',
+          errors: { [field]: expect.stringContaining(label) },
+        },
         status: 409,
       });
     }
@@ -213,6 +215,7 @@ describe('AppointmentsService.requestAppointment', () => {
     ).rejects.toMatchObject({
       response: {
         error: 'REQUESTER_ALREADY_REGISTERED',
+        message: expect.stringContaining('no coinciden'),
       },
       status: 409,
     });
@@ -1537,7 +1540,7 @@ describe('AppointmentsService attendance timing validations', () => {
     }
   });
 
-  it('rejects markAsNoShow before 20 full minutes have elapsed since scheduled start', async () => {
+  it('rejects markAsNoShow before 15 full minutes have elapsed since scheduled start', async () => {
     vi.useFakeTimers();
     try {
       const { service, repository } = setup();
@@ -1548,7 +1551,7 @@ describe('AppointmentsService attendance timing validations', () => {
         appDate: scheduledStartIso,
       });
 
-      for (const offsetMs of [-60_000, 0, 19 * 60_000, 20 * 60_000 - 1]) {
+      for (const offsetMs of [-60_000, 0, 14 * 60_000, 15 * 60_000 - 1]) {
         vi.setSystemTime(scheduledStartMs + offsetMs);
         await expect(service.markAsNoShow(42, 8)).rejects.toMatchObject({
           status: 400,
@@ -1561,10 +1564,10 @@ describe('AppointmentsService attendance timing validations', () => {
     }
   });
 
-  it('allows markAsNoShow at exactly 20 minutes after start and without upper time limit', async () => {
+  it('allows markAsNoShow at exactly 15 minutes after start and without upper time limit', async () => {
     vi.useFakeTimers();
     try {
-      for (const offsetMs of [20 * 60_000, 40 * 60_000, 24 * 60 * 60_000]) {
+      for (const offsetMs of [15 * 60_000, 40 * 60_000, 24 * 60 * 60_000]) {
         vi.setSystemTime(scheduledStartMs + offsetMs);
         const { service, repository } = setup();
         repository.findById
@@ -1592,10 +1595,10 @@ describe('AppointmentsService attendance timing validations', () => {
     }
   });
 
-  it('enforces the 20-minute no-show rule for secretary updateStatus while still allowing early cancellation', async () => {
+  it('enforces the 15-minute no-show rule for secretary updateStatus while still allowing early cancellation', async () => {
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(scheduledStartMs + 19 * 60_000);
+      vi.setSystemTime(scheduledStartMs + 14 * 60_000);
       const { service, repository } = setup();
       repository.findById.mockResolvedValueOnce({
         appId: 42,
@@ -1633,8 +1636,8 @@ describe('AppointmentsService attendance timing validations', () => {
       ).resolves.toMatchObject({ appState: 'cancelada' });
       expect(repository.updateState).toHaveBeenCalledWith(42, 'cancelada');
 
-      // Secretary no_asistio succeeds at >= 20 minutes after start
-      vi.setSystemTime(scheduledStartMs + 20 * 60_000);
+      // Secretary no_asistio succeeds at >= 15 minutes after start
+      vi.setSystemTime(scheduledStartMs + 15 * 60_000);
       repository.findById
         .mockResolvedValueOnce({
           appId: 43,
