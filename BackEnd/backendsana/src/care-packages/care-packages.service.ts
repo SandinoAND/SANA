@@ -507,7 +507,7 @@ export class CarePackagesService {
         [secretaryId, newSessionLimit, newPriority, id],
       );
 
-      return this.find(id);
+      return this.find(id, undefined, m);
     });
   }
 
@@ -538,7 +538,7 @@ export class CarePackagesService {
         [secretaryId, storedRejectionReason, id],
       );
 
-      return this.find(id);
+      return this.find(id, undefined, m);
     });
   }
 
@@ -720,8 +720,9 @@ export class CarePackagesService {
   async find(
     id: number,
     actor?: { requesterId?: number; psychologistId?: number; secretaryId?: number },
+    executor: QueryExecutorLike = this.db,
   ) {
-    const rows = await this.db.query<any[]>(
+    const rows = await executor.query<any[]>(
       `SELECT
          cp.cp_id AS "id",
          cp.cp_state AS state,
@@ -755,7 +756,7 @@ export class CarePackagesService {
     if (!row) throw new NotFoundException('Paquete no encontrado');
 
     if (actor?.requesterId) {
-      const allowed = await this.db.query<any[]>(
+      const allowed = await executor.query<any[]>(
         `SELECT 1 FROM care_packages cp
          LEFT JOIN requester_dependent rd ON rd.dep_id = cp.cp_patient_dependent_id
          WHERE cp.cp_id = $1 AND (cp.cp_patient_person_id = $2 OR rd.req_id = $2)`,
@@ -993,7 +994,7 @@ export class CarePackagesService {
         [state, secretaryId, storedCloseReason, id],
       );
 
-      return this.find(id);
+      return this.find(id, undefined, m);
     });
   }
 
