@@ -151,6 +151,15 @@ describe('UsersService admin self-role modification protection (Separation of Du
       expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
+    it('blocks a document assigned to another person on update', async () => {
+      const { service, manager } = setup();
+      manager.findOneBy.mockResolvedValue(makePerson());
+      manager.exists.mockResolvedValueOnce(true);
+      await expect(service.update(42, { identityDocument: '88776655' }, 10))
+        .rejects.toMatchObject({ status: 409, response: { error: 'DOCUMENT_ALREADY_REGISTERED' } });
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
     it('allows an administrator to update their own basic fields when roles are omitted', async () => {
       const { service, manager, securityLogService } = setup();
       const admin = makePerson({ perId: 42 });
@@ -271,6 +280,23 @@ describe('UsersService admin self-role modification protection (Separation of Du
         requestedRoleIds: [5],
       });
       expect(dataSource.transaction).not.toHaveBeenCalled();
+    });
+
+    it.each(['existing', 'concurrent'])('returns 409 for a %s duplicate document', async (mode) => {
+      const { service, manager, rolRepository } = setup();
+      rolRepository.findOneBy.mockResolvedValue({ rolId: 5, rolDescription: UserRole.Psychologist });
+      if (mode === 'existing') manager.exists.mockResolvedValueOnce(true);
+      else manager.save.mockRejectedValueOnce({
+        driverError: { code: '23505', constraint: 'Person_idocument_uq' },
+      });
+      await expect(service.create({
+        fullName: 'Dra. Elena', identityDocument: '88776655', email: 'elena@gmail.com',
+        phone: '3001112233', roleId: 5,
+      }, 42)).rejects.toMatchObject({
+        status: 409, response: { error: 'DOCUMENT_ALREADY_REGISTERED',
+          errors: { identityDocument: expect.stringContaining('documento') } },
+      });
+      if (mode === 'existing') expect(manager.save).not.toHaveBeenCalled();
     });
 
     it('allows an administrator to create an account for a different person', async () => {

@@ -119,6 +119,13 @@ export async function request<T>(
     if (!response.ok) {
       const details = payload as BackendErrorBody;
 
+      if (response.status === 401 && details?.error === "SESSION_EXPIRED") {
+        if (typeof window !== "undefined") {
+          window.location.replace("/iniciar-sesion?motivo=expirada");
+        }
+        throw new ApiError("Tu sesión expiró. Vuelve a iniciar sesión.", 401, {}, "SESSION_EXPIRED");
+      }
+
       const message =
         typeof details?.message === "string"
           ? details.message

@@ -1,4 +1,5 @@
-const NO_SHOW_WAIT_MS = 20 * 60 * 1000;
+export const NO_SHOW_MINUTES = 15;
+const NO_SHOW_WAIT_MS = NO_SHOW_MINUTES * 60 * 1000;
 
 /**
  * Returns the earliest time a confirmed appointment can be marked as a no-show.

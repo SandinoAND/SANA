@@ -8,7 +8,7 @@ export const APPOINTMENT_DURATION_MINUTES = 40;
  * Waiting window in minutes after the scheduled appointment start time
  * before an appointment can be marked as no-show (`no_asistio`).
  */
-export const NO_SHOW_GRACE_MINUTES = 20;
+export const NO_SHOW_GRACE_MINUTES = 15;
 
 /**
  * Lookahead window in hours (30 days) used to verify whether any schedule slots
@@ -75,11 +75,11 @@ export function hasAppointmentStarted(
 }
 
 /**
- * Checks whether at least NO_SHOW_GRACE_MINUTES (20 min) have elapsed
+ * Checks whether at least NO_SHOW_GRACE_MINUTES (15 min) have elapsed
  * since the scheduled start time of an appointment.
  * @param appDate Scheduled appointment start timestamp.
  * @param nowMs Current time in epoch milliseconds (defaults to Date.now()).
- * @returns True if nowMs is at or after start + 20 minutes.
+ * @returns True if nowMs is at or after start + 15 minutes.
  */
 export function hasNoShowGracePeriodElapsed(
   appDate: Date | string | null | undefined,

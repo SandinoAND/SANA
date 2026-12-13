@@ -62,8 +62,8 @@ export interface PolicyAcceptanceContext {
 const WEB_ACCEPTANCE: PolicyAcceptanceContext = { ipAddress: null, channel: 'web' };
 
 export class RequesterIdentityConflictError extends Error {
-  constructor() {
-    super('The requester email and identity document belong to different people');
+  constructor(readonly reason: 'email' | 'document' | 'mismatch' | 'account' = 'mismatch') {
+    super('Requester identity conflict');
     this.name = 'RequesterIdentityConflictError';
   }
 }
@@ -1348,7 +1348,11 @@ export class AppointmentsRepository {
         documentMatch.per_id !== emailMatch.per_id ||
         documentMatch.has_user)
     ) {
-      throw new RequesterIdentityConflictError();
+      const reason = !documentMatch ? 'email'
+        : !emailMatch ? 'document'
+        : documentMatch.per_id !== emailMatch.per_id ? 'mismatch'
+        : 'account';
+      throw new RequesterIdentityConflictError(reason);
     }
 
     let personId: number;

@@ -253,13 +253,18 @@ export default function RecordCarePage() {
             </>
           )}
 
+          {care.selectedAppointment && !care.started && (
+            <p className="text-sm text-text-muted">
+              Puedes registrar la atención desde el inicio de la cita.
+            </p>
+          )}
           {care.submitError && (
             <InlineMessage tone="error">{care.submitError}</InlineMessage>
           )}
 
           <Button
             onClick={care.save}
-            disabled={!care.selectedAppointment || care.isSaving}
+            disabled={!care.started || care.isSaving}
           >
             {care.isSaving ? "Guardando…" : "Guardar registro"}
           </Button>

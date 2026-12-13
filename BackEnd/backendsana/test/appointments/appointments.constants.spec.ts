@@ -8,9 +8,9 @@ import {
 } from '../../src/appointments/appointments.constants.js';
 
 describe('appointments timing constants and helpers', () => {
-  it('defines the business constants (40-minute duration, 20-minute no-show grace)', () => {
+  it('defines the business constants (40-minute duration, 15-minute no-show grace)', () => {
     expect(APPOINTMENT_DURATION_MINUTES).toBe(40);
-    expect(NO_SHOW_GRACE_MINUTES).toBe(20);
+    expect(NO_SHOW_GRACE_MINUTES).toBe(15);
   });
 
   describe('parseAppointmentStartMs', () => {
@@ -51,18 +51,18 @@ describe('appointments timing constants and helpers', () => {
   describe('hasNoShowGracePeriodElapsed', () => {
     const startIso = '2026-10-06T14:00:00.000Z';
     const startMs = Date.parse(startIso);
-    const twentyMinutesMs = 20 * 60_000;
+    const fifteenMinutesMs = 15 * 60_000;
 
-    it('returns false before 20 full minutes have elapsed or when date is missing', () => {
-      expect(hasNoShowGracePeriodElapsed(null, startMs + twentyMinutesMs)).toBe(false);
+    it('returns false before 15 full minutes have elapsed or when date is missing', () => {
+      expect(hasNoShowGracePeriodElapsed(null, startMs + fifteenMinutesMs)).toBe(false);
       expect(hasNoShowGracePeriodElapsed(startIso, startMs - 60_000)).toBe(false);
       expect(hasNoShowGracePeriodElapsed(startIso, startMs)).toBe(false);
-      expect(hasNoShowGracePeriodElapsed(startIso, startMs + 19 * 60_000)).toBe(false);
-      expect(hasNoShowGracePeriodElapsed(startIso, startMs + twentyMinutesMs - 1)).toBe(false);
+      expect(hasNoShowGracePeriodElapsed(startIso, startMs + 14 * 60_000)).toBe(false);
+      expect(hasNoShowGracePeriodElapsed(startIso, startMs + fifteenMinutesMs - 1)).toBe(false);
     });
 
-    it('returns true at exactly 20 minutes elapsed and any time after without upper bound', () => {
-      expect(hasNoShowGracePeriodElapsed(startIso, startMs + twentyMinutesMs)).toBe(true);
+    it('returns true at exactly 15 minutes elapsed and any time after without upper bound', () => {
+      expect(hasNoShowGracePeriodElapsed(startIso, startMs + fifteenMinutesMs)).toBe(true);
       expect(hasNoShowGracePeriodElapsed(startIso, startMs + 40 * 60_000)).toBe(true);
       expect(hasNoShowGracePeriodElapsed(startIso, startMs + 86_400_000)).toBe(true);
     });

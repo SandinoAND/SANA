@@ -51,12 +51,25 @@ import {
   hasNoShowGracePeriodElapsed,
 } from './appointments.constants.js';
 
-const REQUESTER_ALREADY_REGISTERED_MESSAGE =
-  'No se pudo asociar la solicitud con esos datos. Verifique el correo y documento, o inicie sesión si ya tiene una cuenta.';
-const REQUESTER_UNIQUE_CONSTRAINTS = new Set([
-  'Person_email_uq',
-  'Person_idocument_uq',
-]);
+const REQUESTER_CONFLICTS = {
+  document: {
+    field: 'requesterIdentityDocument',
+    message: 'Verifica tu número de documento. Si ya tienes una cuenta, inicia sesión para solicitar la cita.',
+  },
+  email: {
+    field: 'requesterEmail',
+    message: 'Verifica tu correo electrónico. Si ya tienes una cuenta, inicia sesión para solicitar la cita.',
+  },
+  mismatch: {
+    field: null,
+    message: 'El correo y el documento no coinciden. Revisa ambos datos o comunícate con Asistencia administrativa.',
+  },
+  account: {
+    field: null,
+    message: 'Inicia sesión para solicitar la cita con estos datos o comunícate con Asistencia administrativa.',
+  },
+};
+
 const APPOINTMENT_REQUEST_ROLES = new Set<UserRole>([
   UserRole.Administrator,
   UserRole.Secretary,
@@ -159,13 +172,13 @@ export class AppointmentsService {
         ...(hasPublicAvailability ? { hasPublicAvailability: true } : {}),
       });
     } catch (error) {
-      if (
-        error instanceof RequesterIdentityConflictError ||
-        isRequesterUniqueConstraintViolation(error)
-      ) {
+      const reason = requesterConflictReason(error);
+      if (reason) {
+        const { message, field } = REQUESTER_CONFLICTS[reason];
         throw new ConflictException({
           error: 'REQUESTER_ALREADY_REGISTERED',
-          message: REQUESTER_ALREADY_REGISTERED_MESSAGE,
+          message,
+          ...(field ? { errors: { [field]: message } } : {}),
         });
       }
       if (isDependentUniqueConstraintViolation(error)) {
@@ -1537,19 +1550,14 @@ export class AppointmentsService {
   }
 }
 
-/**
- * Checks if an error is a unique constraint violation for the requester.
- * @param error The error to check.
- * @returns A boolean indicating whether the error is a unique constraint violation.
- */
-function isRequesterUniqueConstraintViolation(error: unknown): boolean {
-  if (!(error instanceof QueryFailedError)) return false;
-  const driverError = error.driverError as {
-    code?: string;
-    constraint?: string;
-  } | undefined;
-  return driverError?.code === '23505'
-    && REQUESTER_UNIQUE_CONSTRAINTS.has(driverError.constraint ?? '');
+function requesterConflictReason(error: unknown): RequesterIdentityConflictError['reason'] | null {
+  if (error instanceof RequesterIdentityConflictError) return error.reason;
+  if (!(error instanceof QueryFailedError)) return null;
+  const driver = error.driverError as { code?: string; constraint?: string };
+  if (driver.code !== '23505') return null;
+  if (driver.constraint === 'Person_email_uq') return 'email';
+  if (driver.constraint === 'Person_idocument_uq') return 'document';
+  return null;
 }
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ClipboardCheck,
   Clock,
@@ -22,7 +22,8 @@ import {
   getAppointmentClinicalNotes,
   markAppointmentNoShow,
 } from "../services/my-appointments-service";
-import { getNoShowAvailableAt } from "../lib/appointment-actions";
+import { useAppointmentTiming } from "../hooks/use-appointment-timing";
+import { NO_SHOW_MINUTES } from "../lib/appointment-actions";
 import type {
   AppointmentClinicalNote,
   MyAppointment,
@@ -47,7 +48,7 @@ export default function MyAppointmentCard({
   onNoShowComplete,
 }: Props) {
   const ModeIcon = appointment.appType === "virtual" ? Video : MapPin;
-  const canRecord = appointment.appState === "confirmada";
+  const confirmed = appointment.appState === "confirmada";
   const canRefer =
     appointment.appState === "confirmada" &&
     (!appointment.appKind || appointment.appKind === "valoracion") &&
@@ -62,27 +63,9 @@ export default function MyAppointmentCard({
   const [isReferModalOpen, setIsReferModalOpen] = useState(false);
   const [isMarkingNoShow, setIsMarkingNoShow] = useState(false);
   const [noShowError, setNoShowError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const noShowAvailableAt = getNoShowAvailableAt(appointment.appDate);
-  const canMarkNoShow =
-    appointment.appState === "confirmada" &&
-    noShowAvailableAt !== null &&
-    now >= noShowAvailableAt;
-
-  useEffect(() => {
-    if (appointment.appState !== "confirmada" || noShowAvailableAt === null) {
-      return;
-    }
-
-    const remaining = noShowAvailableAt - now;
-    if (remaining <= 0) return;
-
-    const timeout = window.setTimeout(
-      () => setNow(Date.now()),
-      Math.min(remaining, 2_147_000_000),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [appointment.appState, noShowAvailableAt, now]);
+  const { started, canMarkNoShow } = useAppointmentTiming(
+    confirmed ? appointment.appDate : null,
+  );
 
   let clinicalNotesButtonLabel: string;
   if (isLoadingNotes) {
@@ -203,7 +186,12 @@ export default function MyAppointmentCard({
       )}
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {canRecord && (
+        {confirmed && !started && (
+          <button type="button" disabled className="cursor-not-allowed rounded-full bg-primary px-4 py-2 text-xs font-bold text-white opacity-50">
+            Registrar atención
+          </button>
+        )}
+        {confirmed && started && (
           <Link
             href={`/registro-atencion/nuevo?cita=${appointment.appId}`}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold text-white transition hover:bg-primary-dark"
@@ -223,7 +211,7 @@ export default function MyAppointmentCard({
             Remitir
           </button>
         )}
-        {canRecord && (
+        {confirmed && (
           <button
             type="button"
             onClick={markAsNoShow}
@@ -235,9 +223,10 @@ export default function MyAppointmentCard({
         )}
       </div>
 
-      {canRecord && !canMarkNoShow && (
+      {confirmed && !canMarkNoShow && (
         <p className="mt-2 text-xs text-text-subtle">
-          Disponible 20 minutos después de la hora programada.
+          {!started && "Puedes registrar la atención desde el inicio de la cita. "}
+          «No asistió» se habilita {NO_SHOW_MINUTES} minutos después del inicio.
         </p>
       )}
       {noShowError && (
