@@ -507,7 +507,7 @@ export class CarePackagesService {
         [secretaryId, newSessionLimit, newPriority, id],
       );
 
-      return this.find(id, undefined, m);
+      return this.readPackage(m, id);
     });
   }
 
@@ -538,7 +538,7 @@ export class CarePackagesService {
         [secretaryId, storedRejectionReason, id],
       );
 
-      return this.find(id, undefined, m);
+      return this.readPackage(m, id);
     });
   }
 
@@ -720,7 +720,14 @@ export class CarePackagesService {
   async find(
     id: number,
     actor?: { requesterId?: number; psychologistId?: number; secretaryId?: number },
-    executor: QueryExecutorLike = this.db,
+  ) {
+    return this.readPackage(this.db, id, actor);
+  }
+
+  private async readPackage(
+    executor: QueryExecutorLike,
+    id: number,
+    actor?: { requesterId?: number; psychologistId?: number; secretaryId?: number },
   ) {
     const rows = await executor.query<any[]>(
       `SELECT
@@ -994,7 +1001,7 @@ export class CarePackagesService {
         [state, secretaryId, storedCloseReason, id],
       );
 
-      return this.find(id, undefined, m);
+      return this.readPackage(m, id);
     });
   }
 

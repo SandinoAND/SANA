@@ -311,7 +311,7 @@ describe('ScheduleRepository.findCalendar', () => {
 describe('ScheduleRepository.deleteBlock', () => {
   it('deletes an unoccupied block based on the returned row', async () => {
     const dataSource = {
-      query: vi.fn().mockResolvedValueOnce([{ sch_id: 12 }]),
+      query: vi.fn().mockResolvedValueOnce([[{ sch_id: 12 }], 1]),
     };
     const repository = new ScheduleRepository(dataSource as never);
 
@@ -326,7 +326,7 @@ describe('ScheduleRepository.deleteBlock', () => {
     const dataSource = {
       query: vi
         .fn()
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([[], 0])
         .mockResolvedValueOnce([{ exists: true, occupied: true }]),
     };
     const repository = new ScheduleRepository(dataSource as never);
@@ -342,7 +342,7 @@ describe('ScheduleRepository.deleteBlock', () => {
     const dataSource = {
       query: vi
         .fn()
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([[], 0])
         .mockResolvedValueOnce([{ exists: false, occupied: false }]),
     };
     const repository = new ScheduleRepository(dataSource as never);
@@ -354,7 +354,7 @@ describe('ScheduleRepository.deleteBlock', () => {
 describe('ScheduleRepository.deleteRecurringBlock', () => {
   it('deletes an unoccupied recurring rule using the returned row', async () => {
     const dataSource = {
-      query: vi.fn().mockResolvedValueOnce([{ srb_id: 12 }]),
+      query: vi.fn().mockResolvedValueOnce([[{ srb_id: 12 }], 1]),
     };
     const repository = new ScheduleRepository(dataSource as never);
 
@@ -368,7 +368,7 @@ describe('ScheduleRepository.deleteRecurringBlock', () => {
     const dataSource = {
       query: vi
         .fn()
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([[], 0])
         .mockResolvedValueOnce([{ exists: true, occupied: true }]),
     };
     const repository = new ScheduleRepository(dataSource as never);
