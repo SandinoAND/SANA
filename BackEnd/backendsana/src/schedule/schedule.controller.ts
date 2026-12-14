@@ -21,7 +21,7 @@ import { UserRole } from '../models/user-role.enum.js';
 import { ScheduleService } from './schedule.service.js';
 import { PolicyService } from '../policy/policy.service.js';
 import { CreateScheduleBlockDto } from './dto/create-schedule-block.dto.js';
-import { CreateRecurringScheduleBlockDto } from './dto/create-recurring-schedule-block.dto.js';
+import { CreateRecurringScheduleBlockDto, CreateWeeklyScheduleDto } from './dto/create-recurring-schedule-block.dto.js';
 import { ApiControllerDocs } from '../openapi/api-controller-docs.decorator.js';
 
 /**
@@ -99,6 +99,16 @@ export class ScheduleController {
     @Body() dto: CreateRecurringScheduleBlockDto,
   ) {
     return this.scheduleService.createMyRecurringBlock(request.user, dto);
+  }
+
+  /** Creates all weekdays of a weekly schedule together. */
+  @Post('me/recurring-blocks/batch')
+  @HttpCode(HttpStatus.CREATED)
+  createWeeklySchedule(
+    @Req() request: Request & { user: AuthenticatedUser },
+    @Body() dto: CreateWeeklyScheduleDto,
+  ) {
+    return this.scheduleService.createWeeklySchedule(request.user, dto);
   }
 
   /**

@@ -54,16 +54,16 @@ export async function getMyRecurringBlocks(
 }
 
 /**
- * Creates a recurring availability block for the authenticated psychologist.
+ * Creates all selected weekdays atomically for the authenticated psychologist.
  * @param payload Data submitted to the operation.
  * @returns The created recurring availability block.
  */
 
 export async function createMyRecurringBlock(
   payload: CreateRecurringScheduleBlockPayload,
-): Promise<RecurringScheduleBlock> {
-  return httpClient.post<RecurringScheduleBlock>(
-    "/schedule/me/recurring-blocks",
+): Promise<RecurringScheduleBlock[]> {
+  return httpClient.post<RecurringScheduleBlock[]>(
+    "/schedule/me/recurring-blocks/batch",
     payload,
   );
 }

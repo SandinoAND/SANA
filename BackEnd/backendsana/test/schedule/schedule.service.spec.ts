@@ -22,8 +22,7 @@ function setup() {
     createBlock: vi.fn().mockResolvedValue({ id: 1 }),
     deleteBlock: vi.fn().mockResolvedValue('deleted'),
     findRecurringBlocks: vi.fn().mockResolvedValue([]),
-    hasRecurringOverlap: vi.fn().mockResolvedValue(false),
-    createRecurringBlock: vi.fn().mockResolvedValue({ id: 2 }),
+    createRecurringBlocks: vi.fn().mockResolvedValue([{ id: 2 }]),
     deleteRecurringBlock: vi.fn().mockResolvedValue('deleted'),
     findAvailability: vi.fn().mockResolvedValue([]),
     assignAppointmentSlot: vi.fn().mockResolvedValue('assigned'),
@@ -186,6 +185,41 @@ describe('ScheduleService', () => {
     });
   });
 
+  it.each([['01:00', '02:00'], ['05:59:59', '08:00'], ['21:00', '22:00:01'], ['23:00','00:00']])(
+    'rejects out-of-hours availability %s to %s for both editors',
+    async (startTime, endTime) => {
+      const { service, repository } = setup();
+      const period = { startTime, endTime };
+      await expect(service.createMyBlock(user() as never, {
+        ...period, date: '2030-01-01',
+      })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.createWeeklySchedule(user() as never, {
+        ...period, validFrom: '2030-01-01', daysOfWeek: [1, 5],
+      })).rejects.toBeInstanceOf(BadRequestException);
+      expect(repository.createBlock).not.toHaveBeenCalled();
+      expect(repository.createRecurringBlocks).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts both endpoints and submits the weekdays as one batch', async () => {
+    const { service, repository } = setup();
+    const period = { startTime: '06:00', endTime: '22:00:00' };
+    await service.createMyBlock(user() as never, { ...period, date: '2030-01-01' });
+    const dto = { ...period, daysOfWeek: [1,2,3,4,5], validFrom: '2030-01-01', validUntil: '2030-01-31' };
+    await service.createWeeklySchedule(user() as never, dto);
+    expect(repository.createRecurringBlocks).toHaveBeenCalledExactlyOnceWith({ ...dto, psychologistId: 10 });
+  });
+
+  it('requires the period to include each selected weekday, counting the final day', async () => {
+    const { service, repository } = setup();
+    const dto = { daysOfWeek: [1, 7], validFrom: '2099-01-05', startTime: '08:00', endTime: '09:00' };
+    await expect(service.createWeeklySchedule(user() as never, { ...dto, validUntil: '2099-01-10' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(repository.createRecurringBlocks).not.toHaveBeenCalled();
+    await service.createWeeklySchedule(user() as never, { ...dto, validUntil: '2099-01-11' });
+    expect(repository.createRecurringBlocks).toHaveBeenCalledOnce();
+  });
+
   it('creates a weekly recurring block', async () => {
     const { service, repository, policyService } = setup();
 
@@ -198,9 +232,9 @@ describe('ScheduleService', () => {
     });
 
     expect(policyService.hasPsychologistAcceptedScheduleTerms).toHaveBeenCalledWith(10);
-    expect(repository.createRecurringBlock).toHaveBeenCalledWith({
+    expect(repository.createRecurringBlocks).toHaveBeenCalledWith({
       psychologistId: 10,
-      dayOfWeek: 2,
+      daysOfWeek: [2],
       startTime: '08:00',
       endTime: '12:00',
       validFrom: '2026-10-01',
@@ -221,12 +255,12 @@ describe('ScheduleService', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(policyService.hasPsychologistAcceptedScheduleTerms).not.toHaveBeenCalled();
-    expect(repository.hasRecurringOverlap).not.toHaveBeenCalled();
+    expect(repository.createRecurringBlocks).not.toHaveBeenCalled();
   });
 
   it('rejects overlapping recurring rules', async () => {
     const { service, repository } = setup();
-    repository.hasRecurringOverlap.mockResolvedValue(true);
+    repository.createRecurringBlocks.mockResolvedValue(null);
 
     await expect(
       service.createMyRecurringBlock(user() as never, {
@@ -236,7 +270,7 @@ describe('ScheduleService', () => {
         validFrom: '2026-10-01',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
-    expect(repository.createRecurringBlock).not.toHaveBeenCalled();
+    expect(repository.createRecurringBlocks).toHaveBeenCalledOnce();
   });
 
   it('groups the secretary availability query by slot and psychologist', async () => {
@@ -434,7 +468,7 @@ describe('ScheduleService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
 
     expect(repository.createBlock).not.toHaveBeenCalled();
-    expect(repository.createRecurringBlock).not.toHaveBeenCalled();
+    expect(repository.createRecurringBlocks).not.toHaveBeenCalled();
   });
 
   it('defaults availability duration to 40 minutes when omitted in public and secretary queries', async () => {

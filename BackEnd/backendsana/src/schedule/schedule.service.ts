@@ -9,7 +9,7 @@ import { ScheduleRepository } from './schedule.repository.js';
 import { PolicyService } from '../policy/policy.service.js';
 import type { CreateScheduleBlockDto } from './dto/create-schedule-block.dto.js';
 import type { ScheduleBlockResponse } from './dto/schedule-block-response.dto.js';
-import type { CreateRecurringScheduleBlockDto } from './dto/create-recurring-schedule-block.dto.js';
+import type { CreateRecurringScheduleBlockDto, CreateWeeklyScheduleDto } from './dto/create-recurring-schedule-block.dto.js';
 import type { RecurringScheduleBlockResponse } from './dto/recurring-schedule-block-response.dto.js';
 import type { ScheduleAvailabilityQueryDto } from './dto/schedule-availability-query.dto.js';
 import type { ScheduleAvailabilitySlot } from './dto/schedule-availability-response.dto.js';
@@ -74,12 +74,7 @@ export class ScheduleService {
   ): Promise<ScheduleBlockResponse> {
     this.ensurePsychologist(user);
 
-    if (this.normalizeTime(dto.startTime) >= this.normalizeTime(dto.endTime)) {
-      throw new BadRequestException({
-        error: 'INVALID_TIME_RANGE',
-        message: 'La hora de inicio debe ser anterior a la hora de finalización',
-      });
-    }
+    this.validateTimeRange(dto.startTime, dto.endTime);
 
     // Verifica si el psicólogo ha aceptado los términos de uso de agenda
     const hasAccepted = await this.policyService.hasPsychologistAcceptedScheduleTerms(user.personId);
@@ -146,19 +141,36 @@ export class ScheduleService {
     user: AuthenticatedUser,
     dto: CreateRecurringScheduleBlockDto,
   ): Promise<RecurringScheduleBlockResponse> {
+    const { dayOfWeek, ...period } = dto;
+    const [block] = await this.createWeeklySchedule(user, { ...period, daysOfWeek: [dayOfWeek] });
+    return block;
+  }
+
+  /** Validates the common period before writing any of the selected weekdays. */
+  async createWeeklySchedule(
+    user: AuthenticatedUser,
+    dto: CreateWeeklyScheduleDto,
+  ): Promise<RecurringScheduleBlockResponse[]> {
     this.ensurePsychologist(user);
 
-    if (this.normalizeTime(dto.startTime) >= this.normalizeTime(dto.endTime)) {
-      throw new BadRequestException({
-        error: 'INVALID_TIME_RANGE',
-        message: 'La hora de inicio debe ser anterior a la hora de finalización',
-      });
-    }
+    this.validateTimeRange(dto.startTime, dto.endTime);
     if (dto.validUntil && dto.validUntil < dto.validFrom) {
       throw new BadRequestException({
         error: 'INVALID_VALIDITY_RANGE',
         message: 'La fecha final debe ser igual o posterior a la fecha inicial',
       });
+    }
+
+    if (dto.validUntil) {
+      // Calendar dates are ISO dates without time. Use UTC for weekday arithmetic only.
+      const start = new Date(dto.validFrom);
+      const span = (Date.parse(dto.validUntil) - start.getTime()) / 86_400_000;
+      if (dto.daysOfWeek.some((day) => (day - start.getUTCDay() + 7) % 7 > span)) {
+        throw new BadRequestException({
+          error: 'INVALID_VALIDITY_RANGE',
+          message: 'Amplía la fecha final para incluir todos los días seleccionados.',
+        });
+      }
     }
 
     // Verifica si el psicólogo ha aceptado los términos de uso de agenda
@@ -170,30 +182,17 @@ export class ScheduleService {
       });
     }
 
-    if (
-      await this.repository.hasRecurringOverlap({
-        psychologistId: user.personId,
-        dayOfWeek: dto.dayOfWeek,
-        startTime: dto.startTime,
-        endTime: dto.endTime,
-        validFrom: dto.validFrom,
-        validUntil: dto.validUntil,
-      })
-    ) {
+    const blocks = await this.repository.createRecurringBlocks({
+      ...dto,
+      psychologistId: user.personId,
+    });
+    if (!blocks) {
       throw new ConflictException({
         error: 'RECURRING_SCHEDULE_BLOCK_OVERLAP',
-        message: 'La regla se cruza con otra indisponibilidad recurrente',
+        message: 'Hay un cruce con otra regla semanal. No se guardó ningún día.',
       });
     }
-
-    return this.repository.createRecurringBlock({
-      psychologistId: user.personId,
-      dayOfWeek: dto.dayOfWeek,
-      startTime: dto.startTime,
-      endTime: dto.endTime,
-      validFrom: dto.validFrom,
-      validUntil: dto.validUntil,
-    });
+    return blocks;
   }
 
   /**
@@ -238,7 +237,7 @@ export class ScheduleService {
     });
     const slots = new Map<string, ScheduleAvailabilitySlot>();
     for (const row of rows) {
-      if (!this.isValidSameDaySlot(row.startTime, row.endTime)) {
+      if (!this.isValidAvailabilityRange(row.startTime, row.endTime)) {
         continue;
       }
       const key = `${row.date}|${row.startTime}|${row.endTime}`;
@@ -278,7 +277,7 @@ export class ScheduleService {
 
     const uniqueSlots = new Map<string, PublicScheduleSlotDto>();
     for (const row of rows) {
-      if (!this.isValidSameDaySlot(row.startTime, row.endTime)) {
+      if (!this.isValidAvailabilityRange(row.startTime, row.endTime)) {
         continue;
       }
       const key = `${row.date}|${row.startTime}|${row.endTime}`;
@@ -371,7 +370,18 @@ export class ScheduleService {
     return value.length === 5 ? `${value}:00` : value.slice(0, 8);
   }
 
-  private isValidSameDaySlot(startTime: string, endTime: string): boolean {
-    return this.normalizeTime(endTime) > this.normalizeTime(startTime);
+  private isValidAvailabilityRange(startTime: string, endTime: string): boolean {
+    const start = this.normalizeTime(startTime);
+    const end = this.normalizeTime(endTime);
+    return start >= '06:00:00' && end <= '22:00:00' && start < end;
+  }
+
+  private validateTimeRange(startTime: string, endTime: string): void {
+    if (!this.isValidAvailabilityRange(startTime, endTime)) {
+      throw new BadRequestException({
+        error: 'INVALID_TIME_RANGE',
+        message: 'Elige un horario entre las 06:00 y las 22:00, con inicio anterior al fin.',
+      });
+    }
   }
 }

@@ -23,9 +23,9 @@ import type {
  */
 export function useScheduleBlocks() {
   const [blocks, setBlocks] = useState<ScheduleBlock[]>([]);
-  const [recurringBlocks, setRecurringBlocks] = useState<RecurringScheduleBlock[]>(
-    [],
-  );
+  const [recurringBlocks, setRecurringBlocks] = useState<
+    RecurringScheduleBlock[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +78,11 @@ export function useScheduleBlocks() {
         await createMyBlock(payload);
         await reload();
         return true;
-      } catch {
+      } catch (error) {
         setError(
-          "No pudimos crear el bloqueo. Revisa que no se cruce con otro.",
+          error instanceof ApiError
+            ? error.message
+            : "No pudimos guardar el horario. Revisa si se cruza con otro.",
         );
         return false;
       } finally {
@@ -119,9 +121,11 @@ export function useScheduleBlocks() {
         await createMyRecurringBlock(payload);
         await reload();
         return true;
-      } catch {
+      } catch (error) {
         setError(
-          "No pudimos crear la regla recurrente. Revisa que no se cruce con otra.",
+          error instanceof ApiError
+            ? error.message
+            : "No pudimos guardar la regla semanal. Revisa si se cruza con otra.",
         );
         return false;
       } finally {

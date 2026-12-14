@@ -13,6 +13,7 @@ import {
   type View,
 } from "react-big-calendar";
 import {
+  addDays,
   endOfDay,
   endOfMonth,
   endOfWeek,
@@ -26,7 +27,13 @@ import {
   startOfWeek,
 } from "date-fns";
 import { es } from "date-fns/locale";
-import { Clock3, LockKeyhole, Repeat, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  Clock3,
+  LockKeyhole,
+  Repeat,
+  Trash2,
+} from "lucide-react";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import PolicyMarkdown from "@/components/legal/policy-markdown";
 import "../styles/calendar-overrides.css";
@@ -39,13 +46,10 @@ import { useScheduleBlocks } from "../hooks/use-schedule-blocks";
 import { useScheduleTerms } from "../hooks/use-schedule-terms";
 import {
   appointmentsToEvents,
+  calendarNow,
   blocksToEvents,
   recurringBlocksToEvents,
 } from "../lib/schedule-calendar";
-import type {
-  CreateRecurringScheduleBlockPayload,
-  CreateScheduleBlockPayload,
-} from "../types/schedule-types";
 import type { CalendarEvent } from "../types/calendar-types";
 
 /**
@@ -67,7 +71,7 @@ const DAY_LABELS: Record<number, string> = {
 const localizer = dateFnsLocalizer({
   format,
   parse,
-  startOfWeek: () => startOfWeek(new Date(), { weekStartsOn: 1 }),
+  startOfWeek: () => startOfWeek(calendarNow(), { weekStartsOn: 1 }),
   getDay,
   locales: { es },
 });
@@ -90,7 +94,7 @@ const CalendarWithBackgroundStyles = BigCalendar as ComponentType<
 >;
 
 /**
- * Availability editor mode shown below the calendar.
+ * Availability editor mode shown above the calendar.
  */
 type FormMode = "none" | "block" | "recurring";
 
@@ -116,7 +120,7 @@ function CalendarDayHeader({ date, label }: HeaderProps) {
  * @returns The custom month date header.
  */
 function CalendarMonthDateHeader({ date, label }: DateHeaderProps) {
-  const isPast = dateKey(date) < dateKey(new Date());
+  const isPast = dateKey(date) < dateKey(calendarNow());
   return (
     <span className={isPast ? "schedule-past-month-day" : undefined}>
       {label}
@@ -124,24 +128,10 @@ function CalendarMonthDateHeader({ date, label }: DateHeaderProps) {
   );
 }
 
-/**
- * Initial values for a one-time availability form.
- */
-const EMPTY_BLOCK_FORM: CreateScheduleBlockPayload = {
-  date: "",
-  startTime: "",
-  endTime: "",
-};
-
-/**
- * Initial values for a recurring availability form.
- */
-const EMPTY_RECURRING_FORM: CreateRecurringScheduleBlockPayload = {
-  dayOfWeek: 1,
-  startTime: "",
-  endTime: "",
-  validFrom: "",
-};
+const MIN_TIME = "06:00";
+const MAX_TIME = "22:00";
+const FIELD =
+  "mt-2 block w-full min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text";
 
 /**
  * Formats a date as a stable calendar key.
@@ -159,20 +149,6 @@ function dateKey(date: Date): string {
  */
 function formatLongDate(date: Date): string {
   return format(date, "EEEE d 'de' MMMM 'de' yyyy", { locale: es });
-}
-
-/**
- * Formats a date value returned by the schedule API.
- * @param date Stored date string.
- * @returns Localized date without time-zone conversion.
- */
-function formatStoredDate(date: string): string {
-  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
-  return new Intl.DateTimeFormat("es-CO", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
 }
 
 /**
@@ -226,10 +202,9 @@ function eventStyle(
     style: {
       backgroundColor: colors[event.resource.kind],
       borderRadius: "10px",
-      border:
-        isAppointment
-          ? "2px solid white"
-          : "1px solid rgba(19, 65, 118, 0.12)",
+      border: isAppointment
+        ? "2px solid white"
+        : "1px solid rgba(19, 65, 118, 0.12)",
       color: isAppointment ? "white" : "#26384d",
       fontSize: "0.75rem",
       padding: "2px 6px",
@@ -319,28 +294,28 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
   const terms = useScheduleTerms(psyTermsAccepted);
   const schedule = useScheduleBlocks();
   const appointments = useMyAppointments();
-  const [calendarDate, setCalendarDate] = useState(() => new Date());
+  const [calendarDate, setCalendarDate] = useState(() => calendarNow());
   const [selectedDay, setSelectedDay] = useState<Date | null>(() =>
-    startOfDay(new Date()),
+    startOfDay(calendarNow()),
   );
   const [calendarView, setCalendarView] = useState<View>("week");
   const [isSmallScreen, setIsSmallScreen] = useState(false);
-  const [focusedAppointmentId, setFocusedAppointmentId] = useState<number | null>(
-    null,
-  );
-  const [formMode, setFormMode] = useState<FormMode>("none");
+  const [focusedAppointmentId, setFocusedAppointmentId] = useState<
+    number | null
+  >(null);
+  const [formMode, setFormMode] = useState<FormMode>("block");
   const [formFocusRequest, setFormFocusRequest] = useState(0);
   const availabilityFormRef = useRef<HTMLFormElement>(null);
-  const [blockForm, setBlockForm] = useState(EMPTY_BLOCK_FORM);
-  const [recurringForm, setRecurringForm] = useState(EMPTY_RECURRING_FORM);
-  const [sharedTimeRange, setSharedTimeRange] = useState({
-    startTime: "",
-    endTime: "",
-  });
-  const [now, setNow] = useState(() => new Date());
+  const [date, setDate] = useState(() => dateKey(calendarDate));
+  const [days, setDays] = useState<number[]>([getISODay(calendarDate)]);
+  const [until, setUntil] = useState("");
+  const [startTime, setStart] = useState("");
+  const [endTime, setEnd] = useState("");
+  const [saved, setSaved] = useState("");
+  const [now, setNow] = useState(() => calendarNow());
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => setNow(new Date()), 60_000);
+    const intervalId = window.setInterval(() => setNow(calendarNow()), 60_000);
     return () => window.clearInterval(intervalId);
   }, []);
 
@@ -361,10 +336,10 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
   }, []);
 
   useEffect(() => {
-    if (formMode === "none") return;
+    if (formMode === "none" || !formFocusRequest) return;
 
     const frameId = window.requestAnimationFrame(() => {
-      availabilityFormRef.current?.scrollIntoView({
+      availabilityFormRef.current?.scrollIntoView?.({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? "auto"
           : "smooth",
@@ -414,6 +389,15 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
   const appointmentEvents = calendarEvents.filter(
     (event) => event.resource.kind === "appointment",
   );
+  // Keep previously booked appointments visible even outside the new editing hours.
+  const extendedHours = appointmentEvents.some(
+    ({ start, end }) =>
+      start <= visibleRange.end &&
+      end >= visibleRange.start &&
+      (start.getHours() < 6 ||
+        format(end, "HH:mm") > MAX_TIME ||
+        !isSameDay(start, end)),
+  );
   const focusedAppointment = appointmentEvents.find(
     (event) => event.resource.id === focusedAppointmentId,
   );
@@ -422,9 +406,7 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
   const selectedDayIsPast = selectedDayKey < todayKey;
 
   if (terms.isLoading) {
-    return (
-      <LoadingStatus label="Cargando agenda…" placement="page" />
-    );
+    return <LoadingStatus label="Cargando agenda…" placement="page" />;
   }
 
   if (terms.loadError) {
@@ -469,103 +451,99 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
     setFormMode("none");
   }
 
-  /**
-   * Synchronizes the time range across one-time and recurring forms.
-   * @param startTime Selected start time.
-   * @param endTime Selected end time.
-   * @returns Nothing.
-   */
-  function updateTimeRange(startTime: string, endTime: string) {
-    const nextRange = { startTime, endTime };
-    setSharedTimeRange(nextRange);
-    setBlockForm((form) => ({ ...form, ...nextRange }));
-    setRecurringForm((form) => ({ ...form, ...nextRange }));
+  const weekly = formMode === "recurring";
+  const invalidRange = Boolean(
+    (startTime && (startTime < MIN_TIME || startTime >= MAX_TIME)) ||
+    (endTime && (endTime <= MIN_TIME || endTime > MAX_TIME)) ||
+    (startTime && endTime && startTime >= endTime),
+  );
+  const pastTime =
+    !weekly &&
+    date === todayKey &&
+    startTime &&
+    startTime <= format(now, "HH:mm");
+  const firstDate =
+    date && date >= todayKey ? parse(date, "yyyy-MM-dd", now) : null;
+  const occurrences =
+    firstDate && weekly
+      ? days
+          .map((day) =>
+            addDays(firstDate, (day - getISODay(firstDate) + 7) % 7),
+          )
+          .sort((a, b) => a.getTime() - b.getTime())
+      : [];
+  const invalidUntil =
+    weekly && until && occurrences.some((day) => dateKey(day) > until);
+  const canSave =
+    firstDate &&
+    startTime &&
+    endTime &&
+    !invalidRange &&
+    !pastTime &&
+    (!weekly || (days.length > 0 && !invalidUntil)) &&
+    !schedule.isSaving &&
+    !schedule.isLoading;
+
+  function changeDate(value: string) {
+    setSaved("");
+    setDate(value);
+    if (!value || value < todayKey) return;
+    const next = parse(value, "yyyy-MM-dd", now);
+    setSelectedDay(next);
+    setCalendarDate(next);
+    setFocusedAppointmentId(null);
   }
 
-  /**
-   * Handles calendar selection and opens the one-time availability form.
-   * @param slot Selected calendar interval.
-   * @returns Nothing.
-   */
+  function openEditor(mode: "block" | "recurring") {
+    const next = selectedDay && !selectedDayIsPast ? selectedDay : now;
+    changeDate(dateKey(next));
+    if (mode === "recurring" && !weekly) {
+      setDays([getISODay(next)]);
+      setUntil("");
+    }
+    setFormMode(mode);
+  }
+
   function handleSelectSlot(slot: SlotInfo) {
-    const isTimedSelection =
-      calendarView !== "month" && isSameDay(slot.start, slot.end);
-    const isPastSelection =
-      dateKey(slot.start) < todayKey || (isTimedSelection && slot.start < now);
-    chooseDay(slot.start);
-    if (isPastSelection) return;
+    if (schedule.isSaving) return;
+    const timed = calendarView !== "month" && isSameDay(slot.start, slot.end);
+    if (dateKey(slot.start) < todayKey || (timed && slot.start < now)) {
+      chooseDay(slot.start);
+      return;
+    }
+    changeDate(dateKey(slot.start));
+    if (timed) {
+      setStart(format(slot.start, "HH:mm"));
+      setEnd(format(slot.end, "HH:mm"));
+    }
+    setFormMode("block");
+    setFormFocusRequest((request) => request + 1);
+  }
 
-    const selectedTimeRange = isTimedSelection
-      ? {
-          startTime: format(slot.start, "HH:mm"),
-          endTime: format(slot.end, "HH:mm"),
-        }
-      : sharedTimeRange;
-    updateTimeRange(
-      selectedTimeRange.startTime,
-      selectedTimeRange.endTime,
+  async function saveAvailability() {
+    if (!canSave || !firstDate) return;
+    const success = weekly
+      ? await schedule.addRecurringBlock({
+          daysOfWeek: days,
+          validFrom: date,
+          validUntil: until || undefined,
+          startTime,
+          endTime,
+        })
+      : await schedule.addBlock({ date, startTime, endTime });
+    if (!success) return;
+    const first = occurrences[0] ?? firstDate;
+    changeDate(dateKey(first));
+    setSaved(
+      weekly
+        ? "Regla guardada para " +
+            days.map((day) => DAY_LABELS[day].toLowerCase()).join(", ") +
+            "."
+        : "Horario guardado para el " + formatLongDate(first) + ".",
     );
-    setBlockForm({
-      date: dateKey(slot.start),
-      ...selectedTimeRange,
-    });
-    setFormMode("block");
-    setFormFocusRequest((request) => request + 1);
-  }
-
-  /**
-   * Opens the one-time availability form for the selected date.
-   * @returns Nothing.
-   */
-  function openBlockForm() {
-    if (!selectedDay) return;
-    setBlockForm({
-      ...EMPTY_BLOCK_FORM,
-      date: selectedDayKey,
-      ...sharedTimeRange,
-    });
-    setFormMode("block");
-    setFormFocusRequest((request) => request + 1);
-  }
-
-  /**
-   * Opens the recurring availability form for the selected weekday.
-   * @returns Nothing.
-   */
-  function openRecurringForm() {
-    if (!selectedDay) return;
-    setRecurringForm({
-      ...EMPTY_RECURRING_FORM,
-      dayOfWeek: getISODay(selectedDay),
-      validFrom: selectedDayKey,
-      ...sharedTimeRange,
-    });
-    setFormMode("recurring");
-    setFormFocusRequest((request) => request + 1);
-  }
-
-  /**
-   * Creates the configured one-time availability block.
-   * @returns A promise that resolves after the create operation completes.
-   */
-  async function submitBlock() {
-    const success = await schedule.addBlock(blockForm);
-    if (success) {
-      setBlockForm(EMPTY_BLOCK_FORM);
-      setFormMode("none");
-    }
-  }
-
-  /**
-   * Creates the configured recurring availability rule.
-   * @returns A promise that resolves after the create operation completes.
-   */
-  async function submitRecurringBlock() {
-    const success = await schedule.addRecurringBlock(recurringForm);
-    if (success) {
-      setRecurringForm(EMPTY_RECURRING_FORM);
-      setFormMode("none");
-    }
+    setFormMode("none");
+    setStart("");
+    setEnd("");
   }
 
   return (
@@ -580,6 +558,313 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
         </p>
       </div>
 
+      {selectedDay && (
+        <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="border-b border-border px-5 py-4">
+            <h2 className="font-display text-lg font-bold capitalize text-text">
+              {formatLongDate(selectedDay)}
+            </h2>
+          </div>
+
+          <div className="space-y-5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-text-subtle">
+                  Gestión de disponibilidad
+                </h3>
+                <p className="mt-1 text-sm text-text-muted">
+                  Elige una franja entre las 06:00 y las 22:00 (hora de
+                  Colombia).
+                </p>
+                <p className="mt-1 text-xs text-text-subtle">
+                  {isSmallScreen
+                    ? "Mantén pulsada una hora y arrastra hasta el final para seleccionar la franja."
+                    : "Arrastra sobre el calendario para seleccionar una franja y completar el formulario."}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => openEditor("block")}
+                  disabled={schedule.isSaving}
+                >
+                  <Clock3 size={15} aria-hidden />
+                  Horario puntual
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => openEditor("recurring")}
+                  disabled={schedule.isSaving}
+                >
+                  <Repeat size={15} aria-hidden />
+                  Regla semanal
+                </Button>
+              </div>
+            </div>
+
+            {selectedDayIsPast && (
+              <p className="rounded-xl bg-surface-muted px-4 py-3 text-sm text-text-muted">
+                Esta fecha ya pasó. Puedes consultar sus eventos, pero no
+                agregar disponibilidad.
+              </p>
+            )}
+
+            {formMode !== "none" && (
+              <form
+                ref={availabilityFormRef}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void saveAvailability();
+                }}
+                className="rounded-xl border border-primary/20 bg-primary-soft/20 p-4"
+              >
+                <fieldset
+                  disabled={schedule.isSaving}
+                  className="min-w-0 space-y-4"
+                >
+                  <legend className="mb-3 font-semibold text-primary-dark">
+                    {weekly ? "Nueva regla semanal" : "Nuevo horario puntual"}
+                  </legend>
+                  {weekly && (
+                    <fieldset className="min-w-0">
+                      <legend className="text-sm font-semibold">
+                        Días de la semana
+                      </legend>
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setDays([1, 2, 3, 4, 5])}
+                        >
+                          Lunes a viernes
+                        </Button>
+                        {Object.entries(DAY_LABELS).map(([value, label]) => {
+                          const day = Number(value);
+                          return (
+                            <label
+                              key={day}
+                              className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm has-checked:bg-primary-soft"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={days.includes(day)}
+                                onChange={() =>
+                                  setDays((current) =>
+                                    current.includes(day)
+                                      ? current.filter((item) => item !== day)
+                                      : [...current, day].sort(),
+                                  )
+                                }
+                              />
+                              {label}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      {!days.length && (
+                        <p role="alert">Selecciona al menos un día.</p>
+                      )}
+                    </fieldset>
+                  )}
+                  <div
+                    className={
+                      weekly
+                        ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                        : "grid gap-4 sm:grid-cols-3"
+                    }
+                  >
+                    <label className="min-w-0 text-sm font-semibold">
+                      <span className="flex items-center gap-2">
+                        <CalendarDays size={16} aria-hidden />
+                        {weekly ? "Válido desde" : "Fecha"}
+                      </span>
+                      <input
+                        type="date"
+                        required
+                        min={todayKey}
+                        value={date}
+                        aria-describedby="date-guide"
+                        onChange={(event) => changeDate(event.target.value)}
+                        className={FIELD}
+                      />
+                    </label>
+                    {weekly && (
+                      <label className="min-w-0 text-sm font-semibold">
+                        Válido hasta (opcional)
+                        <input
+                          type="date"
+                          min={date || todayKey}
+                          value={until}
+                          onChange={(event) => setUntil(event.target.value)}
+                          className={FIELD}
+                        />
+                      </label>
+                    )}
+                    <label className="min-w-0 text-sm font-semibold">
+                      Desde
+                      <input
+                        type="time"
+                        required
+                        min={MIN_TIME}
+                        max={MAX_TIME}
+                        value={startTime}
+                        onChange={(event) => setStart(event.target.value)}
+                        className={FIELD}
+                      />
+                    </label>
+                    <label className="min-w-0 text-sm font-semibold">
+                      Hasta
+                      <input
+                        type="time"
+                        required
+                        min={MIN_TIME}
+                        max={MAX_TIME}
+                        value={endTime}
+                        onChange={(event) => setEnd(event.target.value)}
+                        className={FIELD}
+                      />
+                    </label>
+                  </div>
+                  <p id="date-guide" className="text-sm text-text-muted">
+                    {weekly
+                      ? "La regla se repite cada semana hasta la fecha final incluida. Déjala en blanco para repetir sin límite."
+                      : "Elige la fecha aquí o selecciona una franja en el calendario de abajo."}
+                  </p>
+                  {invalidRange && (
+                    <InlineMessage tone="error">
+                      Elige una hora de inicio anterior al fin, entre las 06:00
+                      y las 22:00.
+                    </InlineMessage>
+                  )}
+                  {!invalidRange && pastTime && (
+                    <InlineMessage tone="error">
+                      Elige una hora de inicio futura.
+                    </InlineMessage>
+                  )}
+                  {date && date < todayKey && (
+                    <InlineMessage tone="error">
+                      Elige hoy o una fecha futura.
+                    </InlineMessage>
+                  )}
+                  {invalidUntil && (
+                    <InlineMessage tone="error">
+                      Amplía la fecha final para incluir todos los días
+                      seleccionados.
+                    </InlineMessage>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setFormMode("none")}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button type="submit" disabled={!canSave}>
+                      {schedule.isSaving
+                        ? "Guardando…"
+                        : weekly
+                          ? "Guardar regla"
+                          : "Guardar horario"}
+                    </Button>
+                  </div>
+                </fieldset>
+              </form>
+            )}
+            {saved && (
+              <p
+                role="status"
+                className="text-sm font-semibold text-primary-dark"
+              >
+                {saved}
+              </p>
+            )}
+            {schedule.error && (
+              <InlineMessage tone="error">{schedule.error}</InlineMessage>
+            )}
+
+            {availabilityEvents.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-text-muted">
+                No hay disponibilidad puntual o recurrente para este día.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {availabilityEvents.map((event) => {
+                  const isRecurring = event.resource.kind === "recurring";
+                  const recurringRule = isRecurring
+                    ? schedule.recurringBlocks.find(
+                        (rule) => rule.id === event.resource.id,
+                      )
+                    : undefined;
+                  const canRemove =
+                    event.resource.kind === "block" ||
+                    (isRecurring &&
+                      recurringRule &&
+                      !recurringRule.hasAppointments);
+
+                  return (
+                    <li
+                      key={`${event.resource.kind}-${event.resource.id}-${dateKey(event.start)}-${format(event.start, "HH:mm")}`}
+                      className="flex items-center gap-3 rounded-xl border border-border px-4 py-3"
+                    >
+                      {isRecurring ? (
+                        <Repeat
+                          size={16}
+                          className="shrink-0 text-[#32929b]"
+                          aria-hidden
+                        />
+                      ) : (
+                        <Clock3
+                          size={16}
+                          className="shrink-0 text-[#d94876]"
+                          aria-hidden
+                        />
+                      )}
+                      <div>
+                        <p className="text-sm font-semibold text-text">
+                          {format(event.start, "HH:mm")} –{" "}
+                          {format(event.end, "HH:mm")}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {isRecurring
+                            ? "Disponibilidad recurrente"
+                            : "Disponibilidad puntual"}
+                        </p>
+                      </div>
+                      {canRemove ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isRecurring
+                              ? schedule.removeRecurringBlock(event.resource.id)
+                              : schedule.removeBlock(event.resource.id)
+                          }
+                          disabled={schedule.isSaving}
+                          aria-label={
+                            isRecurring
+                              ? "Eliminar regla recurrente"
+                              : "Eliminar disponibilidad puntual"
+                          }
+                          className="ml-auto rounded-lg p-2 text-text-subtle transition hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 size={16} aria-hidden />
+                        </button>
+                      ) : (
+                        <LockKeyhole
+                          size={15}
+                          className="ml-auto text-text-subtle"
+                          aria-label="La regla tiene consultas asignadas"
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+
       <div className="mt-6 rounded-2xl border border-border bg-surface p-3 sm:p-5">
         {schedule.isLoading || appointments.isLoading ? (
           <LoadingStatus
@@ -591,6 +876,7 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
           <div className="h-[520px] sm:h-[620px]">
             <CalendarWithBackgroundStyles
               localizer={localizer}
+              getNow={calendarNow}
               startAccessor="start"
               endAccessor="end"
               view={calendarView}
@@ -613,7 +899,17 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
                 (event) => event.resource.kind !== "appointment",
               )}
               backgroundEventPropGetter={availabilityEventStyle}
-              selectable
+              min={
+                extendedHours
+                  ? startOfDay(calendarDate)
+                  : new Date(2000, 0, 1, 6)
+              }
+              max={
+                extendedHours
+                  ? endOfDay(calendarDate)
+                  : new Date(2000, 0, 1, 22)
+              }
+              selectable={!schedule.isSaving}
               onSelectSlot={handleSelectSlot}
               events={
                 calendarView === "month" ? calendarEvents : appointmentEvents
@@ -661,12 +957,10 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
             Recurrente
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-[#134176]" />{" "}
-            Cita
+            <span className="h-3 w-3 rounded-full bg-[#134176]" /> Cita
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm bg-[#e2e4e8] ring-1 ring-border" />
-            {" "}
+            <span className="h-3 w-3 rounded-sm bg-[#e2e4e8] ring-1 ring-border" />{" "}
             Día pasado
           </span>
         </div>
@@ -682,356 +976,6 @@ export default function WeeklyAvailabilityPage({ psyTermsAccepted }: Props) {
       {appointments.loadError && (
         <div className="mt-4">
           <InlineMessage tone="error">{appointments.loadError}</InlineMessage>
-        </div>
-      )}
-
-      {selectedDay && (
-        <section className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface">
-          <div className="border-b border-border px-5 py-4">
-            <h2 className="font-display text-lg font-bold capitalize text-text">
-              {formatLongDate(selectedDay)}
-            </h2>
-          </div>
-
-          <div className="space-y-5 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-text-subtle">
-                  Gestión de disponibilidad
-                </h3>
-                <p className="mt-1 text-sm text-text-muted">
-                  Agrega un horario puntual o una regla que se repita cada
-                  semana. Las citas se muestran sobre la disponibilidad.
-                </p>
-                <p className="mt-1 text-xs text-text-subtle">
-                  {isSmallScreen
-                    ? "Mantén pulsada una hora y arrastra hasta el final para seleccionar la franja."
-                    : "Arrastra sobre el calendario para seleccionar una franja; se abrirá el formulario con las horas elegidas."}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={openBlockForm}
-                  disabled={schedule.isSaving || selectedDayIsPast}
-                >
-                  <Clock3 size={15} aria-hidden />
-                  Horario puntual
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={openRecurringForm}
-                  disabled={schedule.isSaving || selectedDayIsPast}
-                >
-                  <Repeat size={15} aria-hidden />
-                  Regla semanal
-                </Button>
-              </div>
-            </div>
-
-            {selectedDayIsPast && (
-              <p className="rounded-xl bg-surface-muted px-4 py-3 text-sm text-text-muted">
-                Esta fecha ya pasó. Puedes consultar sus eventos, pero no
-                agregar disponibilidad.
-              </p>
-            )}
-
-            {availabilityEvents.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-border px-4 py-5 text-center text-sm text-text-muted">
-                No hay disponibilidad puntual o recurrente para este día.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {availabilityEvents.map((event) => {
-                    const isRecurring =
-                      event.resource.kind === "recurring";
-                    const recurringRule = isRecurring
-                      ? schedule.recurringBlocks.find(
-                          (rule) => rule.id === event.resource.id,
-                        )
-                      : undefined;
-                    const canRemove =
-                      event.resource.kind === "block" ||
-                      (isRecurring && recurringRule && !recurringRule.hasAppointments);
-
-                  return (
-                    <li
-                      key={`${event.resource.kind}-${event.resource.id}-${dateKey(event.start)}-${format(event.start, "HH:mm")}`}
-                        className="flex items-center gap-3 rounded-xl border border-border px-4 py-3"
-                      >
-                        {isRecurring ? (
-                          <Repeat
-                            size={16}
-                            className="shrink-0 text-[#32929b]"
-                            aria-hidden
-                          />
-                        ) : (
-                          <Clock3
-                            size={16}
-                            className="shrink-0 text-[#d94876]"
-                            aria-hidden
-                          />
-                        )}
-                        <div>
-                          <p className="text-sm font-semibold text-text">
-                            {format(event.start, "HH:mm")} –{" "}
-                            {format(event.end, "HH:mm")}
-                          </p>
-                          <p className="text-xs text-text-muted">
-                            {isRecurring
-                              ? "Disponibilidad recurrente"
-                              : "Disponibilidad puntual"}
-                          </p>
-                        </div>
-                        {canRemove ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              isRecurring
-                                ? schedule.removeRecurringBlock(event.resource.id)
-                                : schedule.removeBlock(event.resource.id)
-                            }
-                            disabled={schedule.isSaving}
-                            aria-label={
-                              isRecurring
-                                ? "Eliminar regla recurrente"
-                                : "Eliminar disponibilidad puntual"
-                            }
-                            className="ml-auto rounded-lg p-2 text-text-subtle transition hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Trash2 size={16} aria-hidden />
-                          </button>
-                        ) : (
-                          <LockKeyhole
-                            size={15}
-                            className="ml-auto text-text-subtle"
-                            aria-label="La regla tiene consultas asignadas"
-                          />
-                        )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-              {formMode === "block" && (
-                <form
-                  ref={availabilityFormRef}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void submitBlock();
-                  }}
-                  className="space-y-4 rounded-xl border border-primary/20 bg-primary-soft/20 p-4"
-                >
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="sm:col-span-1">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Fecha
-                      </span>
-                      <p className="mt-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm capitalize text-text">
-                        {formatStoredDate(blockForm.date)}
-                      </p>
-                    </div>
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Desde
-                      </span>
-                      <input
-                        type="time"
-                        required
-                        min={selectedDayKey === todayKey ? format(now, "HH:mm") : undefined}
-                        value={blockForm.startTime}
-                        onChange={(event) =>
-                          updateTimeRange(
-                            event.target.value,
-                            sharedTimeRange.endTime,
-                          )
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Hasta
-                      </span>
-                      <input
-                        type="time"
-                        required
-                        value={blockForm.endTime}
-                        onChange={(event) =>
-                          updateTimeRange(
-                            sharedTimeRange.startTime,
-                            event.target.value,
-                          )
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setFormMode("none")}
-                      disabled={schedule.isSaving}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={
-                        schedule.isSaving ||
-                        !blockForm.startTime ||
-                        !blockForm.endTime ||
-                        (blockForm.date === todayKey &&
-                          blockForm.startTime <= format(now, "HH:mm")) ||
-                        blockForm.startTime >= blockForm.endTime
-                      }
-                    >
-                      {schedule.isSaving ? "Guardando…" : "Guardar horario"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-
-              {formMode === "recurring" && (
-                <form
-                  ref={availabilityFormRef}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void submitRecurringBlock();
-                  }}
-                  className="space-y-4 rounded-xl border border-primary/20 bg-primary-soft/20 p-4"
-                >
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Día de la semana
-                      </span>
-                      <select
-                        value={recurringForm.dayOfWeek}
-                        onChange={(event) =>
-                          setRecurringForm((form) => ({
-                            ...form,
-                            dayOfWeek: Number(event.target.value),
-                          }))
-                        }
-                        className="mt-2 w-full cursor-pointer rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      >
-                        {Object.entries(DAY_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Desde
-                      </span>
-                      <input
-                        type="time"
-                        required
-                        value={recurringForm.startTime}
-                        onChange={(event) =>
-                          updateTimeRange(
-                            event.target.value,
-                            sharedTimeRange.endTime,
-                          )
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Hasta
-                      </span>
-                      <input
-                        type="time"
-                        required
-                        value={recurringForm.endTime}
-                        onChange={(event) =>
-                          updateTimeRange(
-                            sharedTimeRange.startTime,
-                            event.target.value,
-                          )
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Válido desde
-                      </span>
-                      <input
-                        type="date"
-                        required
-                        min={todayKey}
-                        value={recurringForm.validFrom}
-                        onChange={(event) =>
-                          setRecurringForm((form) => ({
-                            ...form,
-                            validFrom: event.target.value,
-                          }))
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="text-xs font-semibold text-text-muted">
-                        Válido hasta (opcional)
-                      </span>
-                      <input
-                        type="date"
-                        min={recurringForm.validFrom || todayKey}
-                        value={recurringForm.validUntil ?? ""}
-                        onChange={(event) =>
-                          setRecurringForm((form) => ({
-                            ...form,
-                            validUntil: event.target.value || undefined,
-                          }))
-                        }
-                        className="mt-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text"
-                      />
-                    </label>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setFormMode("none")}
-                      disabled={schedule.isSaving}
-                    >
-                      Cancelar
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={
-                        schedule.isSaving ||
-                        !recurringForm.startTime ||
-                        !recurringForm.endTime ||
-                        !recurringForm.validFrom ||
-                        recurringForm.startTime >= recurringForm.endTime ||
-                        Boolean(
-                          recurringForm.validUntil &&
-                            recurringForm.validUntil < recurringForm.validFrom,
-                        )
-                      }
-                    >
-                      {schedule.isSaving ? "Guardando…" : "Guardar regla"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-          </div>
-        </section>
-      )}
-
-      {schedule.error && (
-        <div className="mt-6">
-          <InlineMessage tone="error">{schedule.error}</InlineMessage>
         </div>
       )}
     </div>
