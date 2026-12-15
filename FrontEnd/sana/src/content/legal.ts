@@ -7,7 +7,7 @@
 
 export const LEGAL_CONTACT = {
   email: "fun.dejandohuellasfelices@gmail.com",
-  phone: "320 972 2813",
+  phone: "3143140823",
   city: "Campoalegre, Huila",
 } as const;
 
