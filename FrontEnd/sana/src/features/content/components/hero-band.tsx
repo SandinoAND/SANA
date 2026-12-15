@@ -15,7 +15,7 @@ export default function HeroBand() {
   return (
     <div className="relative w-full px-[6%] pt-[56vw] pb-9 text-white md:w-[57%] md:py-14 md:pr-0 xl:w-1/2">
       <div className="max-w-[52rem]">
-        <p className="flex items-center gap-3 text-[10px] font-bold tracking-wider uppercase before:h-0.5 before:w-9 before:bg-accent md:text-xs md:tracking-[0.15em] xl:text-[13px]">
+        <p className="flex items-center gap-2 whitespace-nowrap min-[360px]:gap-3 text-[10px] font-bold tracking-wider uppercase before:h-0.5 before:w-9 before:bg-accent after:h-0.5 after:w-9 after:bg-accent md:text-xs md:tracking-[0.15em] xl:text-[13px]">
           {hero.eyebrow}
         </p>
 

@@ -25,8 +25,8 @@ describe("PublicFooter", () => {
   it("muestra el teléfono con el indicativo +57", () => {
     render(<PublicFooter />);
 
-    const phone = screen.getByRole("link", { name: "+57 320 972 2813" });
-    expect(phone.getAttribute("href")?.startsWith("tel:+57")).toBe(true);
+    const phone = screen.getByRole("link", { name: "+57 3143140823" });
+    expect(phone.getAttribute("href")).toBe("tel:+573143140823");
   });
 
   it("no parte el correo en mitad de una palabra", () => {
