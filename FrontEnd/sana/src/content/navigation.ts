@@ -4,7 +4,7 @@ import { FEATURES } from "@/config/features";
 
 export const PUBLIC_NAV = {
   logo: {
-    src: "/brand/logo-horizontal-negative.png",
+    src: "/brand/logo-horizontal.png",
     alt: "Fundación Dejando Huellas Felices",
   },
   links: [

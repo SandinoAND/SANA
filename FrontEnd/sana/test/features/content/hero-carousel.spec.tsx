@@ -65,6 +65,13 @@ describe("HeroCarousel", () => {
     expect(visibleAlt()).toBe("Segunda foto");
   });
 
+  it("muestra el abrazo sin controles cuando no hay campañas activas", () => {
+    render(<HeroCarousel slides={[]} />);
+
+    expect(visibleAlt()).toBe("Dos niños se abrazan");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("con una sola imagen no muestra los controles", () => {
     render(<HeroCarousel slides={SLIDES.slice(0, 1)} />);
 
