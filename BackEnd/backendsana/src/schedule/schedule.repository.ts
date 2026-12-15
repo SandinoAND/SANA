@@ -352,81 +352,46 @@ export class ScheduleRepository {
     );
   }
 
-  /**
-   * Checks if there is an overlap with existing recurring schedule blocks.
-   * @param params The parameters for checking the overlap.
-   * @returns A promise that resolves to a boolean indicating if there is an overlap.
-   */
-  async hasRecurringOverlap(params: {
+  /** Serializes overlapping weekly edits per psychologist, including single-day requests. */
+  async createRecurringBlocks(params: {
     psychologistId: number;
-    dayOfWeek: number;
+    daysOfWeek: number[];
     startTime: string;
     endTime: string;
     validFrom: string;
     validUntil?: string;
-  }): Promise<boolean> {
-    const rows = await this.dataSource.query<{ exists: boolean }[]>(
-      `SELECT EXISTS (
-         SELECT 1
-         FROM schedule_recurring_blocks
-         WHERE psy_id = $1
-           AND srb_active = true
-           AND srb_day_of_week = $2
-           AND srb_start_time < $4::time
-           AND srb_end_time > $3::time
-           AND srb_valid_from <= COALESCE($6::date, '9999-12-31'::date)
-           AND COALESCE(srb_valid_until, '9999-12-31'::date) >= $5::date
-       ) AS exists`,
-      [
-        params.psychologistId,
-        params.dayOfWeek,
-        params.startTime,
-        params.endTime,
-        params.validFrom,
-        params.validUntil ?? null,
-      ],
-    );
-    return rows[0]?.exists ?? false;
-  }
+  }): Promise<RecurringScheduleBlockResponse[] | null> {
+    const values = [
+      params.psychologistId, params.daysOfWeek, params.startTime, params.endTime,
+      params.validFrom, params.validUntil ?? null,
+    ];
+    return this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(7351, $1::int)', [params.psychologistId]);
+      const conflicts = await manager.query<{ day: number }[]>(
+        `SELECT srb_day_of_week AS day FROM schedule_recurring_blocks
+         WHERE psy_id = $1 AND srb_active
+           AND srb_day_of_week = ANY($2::int[])
+           AND srb_start_time < $4::time AND srb_end_time > $3::time
+           AND srb_valid_from <= COALESCE($6::date, 'infinity'::date)
+           AND COALESCE(srb_valid_until, 'infinity'::date) >= $5::date
+         LIMIT 1`,
+        values,
+      );
+      if (conflicts.length) return null;
 
-  /**
-   * Creates a new recurring schedule block.
-   * @param params The parameters for creating the recurring schedule block.
-   * @returns A promise that resolves to the created recurring schedule block.
-   */
-  async createRecurringBlock(params: {
-    psychologistId: number;
-    dayOfWeek: number;
-    startTime: string;
-    endTime: string;
-    validFrom: string;
-    validUntil?: string;
-  }): Promise<RecurringScheduleBlockResponse> {
-    const rows = await this.dataSource.query<RecurringScheduleBlockResponse[]>(
-      `INSERT INTO schedule_recurring_blocks (
-         psy_id, srb_day_of_week, srb_start_time, srb_end_time,
-        srb_valid_from, srb_valid_until
-       )
-      VALUES ($1, $2, $3::time, $4::time, $5::date, $6::date)
-       RETURNING
-         srb_id AS "id",
-         srb_day_of_week AS "dayOfWeek",
-         srb_start_time AS "startTime",
-         srb_end_time AS "endTime",
-         srb_valid_from AS "validFrom",
-         srb_valid_until AS "validUntil",
-         srb_active AS "active",
-         false AS "hasAppointments"`,
-      [
-        params.psychologistId,
-        params.dayOfWeek,
-        params.startTime,
-        params.endTime,
-        params.validFrom,
-        params.validUntil ?? null,
-      ],
-    );
-    return rows[0];
+      return manager.query<RecurringScheduleBlockResponse[]>(
+        `INSERT INTO schedule_recurring_blocks (
+           psy_id, srb_day_of_week, srb_start_time, srb_end_time, srb_valid_from, srb_valid_until
+         )
+         SELECT $1, weekday, $3::time, $4::time, $5::date, $6::date
+         FROM unnest($2::int[]) AS weekdays(weekday)
+         RETURNING srb_id AS "id", srb_day_of_week AS "dayOfWeek",
+           srb_start_time AS "startTime", srb_end_time AS "endTime",
+           srb_valid_from AS "validFrom", srb_valid_until AS "validUntil",
+           srb_active AS "active", false AS "hasAppointments"`,
+        values,
+      );
+    });
   }
 
   /**

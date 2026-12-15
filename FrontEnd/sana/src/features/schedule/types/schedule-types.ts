@@ -1,8 +1,7 @@
 /**
  * Data contracts for psychologist schedule blocks.
  *
- * Time is available by default; psychologists create one-time or recurring
- * blocks for periods when they cannot take appointments.
+ * Psychologists publish one-time or weekly availability.
  */
 
 /** One-time blocked interval; a non-null appointmentId identifies a non-removable appointment. */
@@ -45,7 +44,7 @@ export type CreateScheduleBlockPayload = {
  */
 
 export type CreateRecurringScheduleBlockPayload = {
-  dayOfWeek: number;
+  daysOfWeek: number[];
   startTime: string;
   endTime: string;
   validFrom: string;

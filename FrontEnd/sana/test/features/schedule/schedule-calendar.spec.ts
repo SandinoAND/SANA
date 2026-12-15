@@ -1,7 +1,8 @@
 import { format } from "date-fns";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   appointmentsToEvents,
+  calendarNow,
   blocksToEvents,
   recurringBlocksToEvents,
 } from "../../../src/features/schedule/lib/schedule-calendar";
@@ -101,4 +102,14 @@ describe("recurringBlocksToEvents", () => {
 
     expect(recurringBlocksToEvents([rule], date, date)).toHaveLength(0);
   });
+});
+
+it("uses the previous day in Colombia before 05:00 UTC", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2030-02-01T02:30:00Z"));
+    expect(format(calendarNow(), "yyyy-MM-dd HH:mm")).toBe("2030-01-31 21:30");
+  } finally {
+    vi.useRealTimers();
+  }
 });

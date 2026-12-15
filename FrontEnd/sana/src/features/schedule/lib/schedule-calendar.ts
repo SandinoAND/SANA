@@ -34,6 +34,10 @@ function appointmentStartInBogota(appDate: string): Date | null {
   const instant = new Date(appDate);
   if (Number.isNaN(instant.getTime())) return null;
 
+  return bogotaWallTime(instant);
+}
+
+function bogotaWallTime(instant: Date): Date {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Bogota",
@@ -154,4 +158,8 @@ export function recurringBlocksToEvents(
   }
 
   return events;
+}
+/** Returns the current Colombian wall time in the calendar's local date representation. */
+export function calendarNow(): Date {
+  return bogotaWallTime(new Date());
 }
