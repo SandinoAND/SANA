@@ -26,7 +26,7 @@ export type HeroSlide = {
  * @returns Rendered component.
  */
 export default function HeroCarousel({
-  slides,
+  slides: campaigns,
   children,
 }: {
   slides: HeroSlide[];
@@ -34,6 +34,9 @@ export default function HeroCarousel({
 }) {
   const [index, setIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const slides = campaigns.length ? campaigns : [
+    { key: "default", src: "/images/abrazo.webp", alt: "Dos niños se abrazan" },
+  ];
   const hasMany = slides.length > 1;
 
   useEffect(() => {
@@ -76,7 +79,7 @@ export default function HeroCarousel({
     <section
       aria-roledescription="carrusel"
       aria-label="Presentación y campañas"
-      className="relative flex min-h-[100vw] w-full overflow-hidden bg-navy sm:h-[85vh] sm:min-h-[600px]"
+      className="relative flex w-full items-center overflow-hidden bg-navy md:min-h-[max(540px,85svh)]"
       onFocus={() => setIsPaused(true)}
       onBlur={() => setIsPaused(false)}
       onTouchStart={handleTouchStart}
@@ -86,7 +89,7 @@ export default function HeroCarousel({
         <div
           key={slide.key}
           aria-hidden={position !== index}
-          className={`absolute inset-0 transition-opacity duration-1000 ${
+          className={`absolute inset-x-0 top-0 h-[67vw] transition-opacity md:h-full duration-1000 ${
             position === index ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -96,11 +99,15 @@ export default function HeroCarousel({
             fill
             priority={position === 0}
             sizes="100vw"
-            className="object-cover"
+            className="object-cover object-[center_47%]"
           />
         </div>
       ))}
 
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(transparent_20vw,var(--color-navy)_67vw)] md:bg-[linear-gradient(90deg,var(--color-navy),#134176ed_27%,#134176bf_48%,transparent_76%)]"
+      />
       {children}
 
       {/* Invisible edge tap zones; the arrow shows only on keyboard focus. */}
@@ -110,7 +117,7 @@ export default function HeroCarousel({
             type="button"
             aria-label="Imagen anterior"
             onClick={() => show(index - 1)}
-            className="group absolute inset-y-0 left-0 z-10 flex w-[15%] cursor-pointer items-center justify-start pl-2 text-white outline-none sm:w-[12%] sm:pl-6"
+            className="group absolute top-0 h-[55vw] md:h-full left-0 z-10 flex w-[15%] cursor-pointer items-center justify-start pl-2 text-white outline-none md:w-[6%] md:pl-1"
           >
             <ChevronLeft
               className="h-8 w-8 opacity-0 drop-shadow group-focus-visible:opacity-100 sm:h-10 sm:w-10"
@@ -122,7 +129,7 @@ export default function HeroCarousel({
             type="button"
             aria-label="Imagen siguiente"
             onClick={() => show(index + 1)}
-            className="group absolute inset-y-0 right-0 z-10 flex w-[15%] cursor-pointer items-center justify-end pr-2 text-white outline-none sm:w-[12%] sm:pr-6"
+            className="group absolute top-0 h-[55vw] md:h-full right-0 z-10 flex w-[15%] cursor-pointer items-center justify-end pr-2 text-white outline-none md:w-[6%] md:pr-1"
           >
             <ChevronRight
               className="h-8 w-8 opacity-0 drop-shadow group-focus-visible:opacity-100 sm:h-10 sm:w-10"

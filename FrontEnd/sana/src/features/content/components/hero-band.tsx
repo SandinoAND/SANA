@@ -1,43 +1,40 @@
 import Link from "next/link";
 import { CalendarCheck, HeartHandshake } from "lucide-react";
 import { HOME_CONTENT } from "@/content/home";
-import { PINK_VEIL_CLASS } from "@/features/content/config/brand-veil";
 
 const { hero } = HOME_CONTENT;
 
 const ACTION_CLASS =
-  "inline-flex items-center justify-center gap-2 rounded-full border-2 border-white px-4 py-3 text-center text-xs font-bold uppercase tracking-wide text-white transition hover:bg-white hover:text-accent sm:px-6 sm:tracking-wider";
+  "inline-flex min-h-13 items-center justify-center gap-2 rounded-full border-2 border-white px-3 py-3 text-center text-xs font-bold uppercase transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 xl:px-5 xl:text-[13px]";
 
 /**
- * Renders the translucent pink band with the hero text over the carousel.
+ * Renders the campaign message and actions over the carousel.
  * @returns Rendered component.
  */
 export default function HeroBand() {
   return (
-    <div
-      className={`relative my-8 w-full self-center sm:my-0 ${PINK_VEIL_CLASS} px-11 py-5 text-center sm:px-24 sm:py-6.5`}
-    >
-      <div className="mx-auto max-w-3xl">
-        <p className="font-display text-xs font-bold uppercase tracking-wide text-white sm:text-lg">
+    <div className="relative w-full px-[6%] pt-[56vw] pb-9 text-white md:w-[57%] md:py-14 md:pr-0 xl:w-1/2">
+      <div className="max-w-[52rem]">
+        <p className="flex items-center gap-3 text-[10px] font-bold tracking-wider uppercase before:h-0.5 before:w-9 before:bg-accent md:text-xs md:tracking-[0.15em] xl:text-[13px]">
           {hero.eyebrow}
         </p>
 
-        <h1 className="mt-1 font-display text-2xl font-extrabold uppercase leading-tight text-white min-[400px]:text-3xl sm:text-5xl">
+        <h1 className="my-5 text-[clamp(1.4rem,6.5vw,2.25rem)] leading-[1.1] font-extrabold tracking-[-0.044em] text-balance uppercase md:text-[clamp(2rem,3.15vw,4rem)]">
           {hero.title}
         </h1>
 
-        <p className="mt-3 text-balance font-display text-sm font-bold leading-snug tracking-wide text-white sm:text-xl">
+        <p className="max-w-[28em] text-[clamp(1rem,1.35vw,1.375rem)] leading-relaxed font-semibold text-balance">
           {hero.slogan}
         </p>
 
-        <div className="mx-auto mt-4 grid max-w-xs gap-3 [grid-auto-rows:1fr] sm:flex sm:max-w-none sm:justify-center">
-          <Link href="/donaciones" className={ACTION_CLASS}>
-            <HeartHandshake size={16} className="shrink-0" aria-hidden />
+        <div className="mt-6 flex flex-col gap-3 md:max-w-[355px] xl:mt-8 xl:max-w-none xl:flex-row xl:flex-wrap">
+          <Link href="/donaciones" className={`${ACTION_CLASS} bg-white text-navy hover:bg-primary-soft`}>
+            <HeartHandshake size={20} className="shrink-0" aria-hidden />
             {hero.donateAction}
           </Link>
 
-          <Link href="/solicitar-cita" className={ACTION_CLASS}>
-            <CalendarCheck size={16} className="shrink-0" aria-hidden />
+          <Link href="/solicitar-cita" className={`${ACTION_CLASS} hover:bg-white/15`}>
+            <CalendarCheck size={20} className="shrink-0" aria-hidden />
             {hero.appointmentAction}
           </Link>
         </div>

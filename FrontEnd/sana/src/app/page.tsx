@@ -59,7 +59,7 @@ export default async function HomePage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* HERO — franja rosa */}
+        {/* HERO — campañas */}
         <HeroCarousel
           slides={banners.map((banner) => ({
             key: String(banner.id),
